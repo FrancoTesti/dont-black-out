@@ -1,5 +1,5 @@
 import { Entity, ManyToOne, PrimaryKey, Property } from '@mikro-orm/core';
-import type { GameZone, NightPhase, NightPlan, RunStatus } from '../types/game';
+import type { GameZone, NightPhase, NightPlan, NpcRelationState, RunStatus } from '../types/game';
 import { Archetype } from './Archetype.entity';
 import { Ending } from './Ending.entity';
 import { GameEvent } from './GameEvent.entity';
@@ -25,8 +25,11 @@ export class NightRun {
   @Property({ length: 32 })
   zone: GameZone = 'bedroom';
 
-  @Property({ length: 16, default: 'pending' })
+  @Property({ length: 24, default: 'pending' })
   plan: NightPlan = 'pending';
+
+  @Property({ type: 'json', default: '{}' })
+  npcRelations: Record<string, NpcRelationState> = {};
 
   @Property({ default: false })
   hasId: boolean = false;

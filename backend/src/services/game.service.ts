@@ -17,9 +17,12 @@ import {
   NIGHT_DURATION_MINUTES,
   type NightPhase,
   type NightPlan,
+  type NpcRelationState,
+  type NpcTopic,
   type RunStatus,
 } from '../types/game';
 import { type Locale, resolveLocalizedText } from '../types/i18n';
+import { evaluateNpcTopicExchange, getNpcProfile, NPC_PROFILES } from './npc-catalog';
 import {
   applyDeltas,
   type ArchetypeModifiers,
@@ -70,6 +73,16 @@ export interface RunView {
   availableZones: Array<{ code: GameZone; label: string; current: boolean }>;
   canGoToClub: boolean;
   clubEntryFee: number;
+  zoneNpcs: Array<{
+    id: string;
+    name: string;
+    bio: string;
+    greeting: string;
+    affinity: number;
+    befriended: boolean;
+    hostile: boolean;
+    talkedTopics: string[];
+  }>;
   availableActions: Array<{
     code: string;
     name: string;
@@ -102,6 +115,20 @@ export interface RunView {
   } | null;
   lastMessage: string | null;
   madeNewFriend: boolean;
+}
+
+export interface NpcDialogueView {
+  npcId: string;
+  npcName: string;
+  topic: NpcTopic;
+  playerLine: string;
+  npcReply: string;
+  affinityBefore: number;
+  affinityAfter: number;
+  affinityDelta: number;
+  becameFriends: boolean;
+  fightTriggered: boolean;
+  fightOutcome: 'none' | 'friends_saved' | 'scuffle' | 'kicked_out' | 'hospital';
 }
 
 export class GameService {
@@ -264,6 +291,29 @@ export class GameService {
 
     const stats = this.readStats(run);
     const pending = run.pendingEvent;
+    const relations = run.npcRelations ?? {};
+    const allowsHousePregame = run.plan === 'pregame_friends' || run.plan === 'friends';
+    const phaseZones: GameZone[] =
+      run.phase === 'pregame'
+        ? allowsHousePregame
+          ? ZONES_BY_PHASE.pregame
+          : ['bedroom']
+        : ZONES_BY_PHASE.club;
+    const zoneNpcs = Object.values(NPC_PROFILES)
+      .filter((npc) => npc.zones.includes(run.zone))
+      .map((npc) => {
+        const rel = relations[npc.id];
+        return {
+          id: npc.id,
+          name: npc.name,
+          bio: resolveLocalizedText(npc.bio, locale),
+          greeting: resolveLocalizedText(npc.greeting, locale),
+          affinity: rel ? rel.affinity : npc.initialAffinity,
+          befriended: rel?.befriended ?? false,
+          hostile: rel?.hostile ?? false,
+          talkedTopics: rel?.talkedTopics ?? [],
+        };
+      });
 
     return {
       id: run.id,
@@ -291,13 +341,15 @@ export class GameService {
         friends: run.friends,
         score: run.score,
       },
-      availableZones: ZONES_BY_PHASE[run.phase].map((code) => ({
+      availableZones: phaseZones.map((code) => ({
         code,
         label: resolveLocalizedText(ZONE_LABELS[code], locale),
         current: code === run.zone,
       })),
-      canGoToClub: run.status === 'active' && run.phase === 'pregame' && !pending,
+      canGoToClub:
+        run.status === 'active' && run.phase === 'pregame' && run.plan !== 'pending' && !pending,
       clubEntryFee: CLUB_ENTRY_FEE,
+      zoneNpcs,
       availableActions: zoneConsumables.map((item) => {
         const cost = run.phase === 'pregame' ? item.pregameCost : item.clubCost;
         return {
@@ -432,6 +484,25 @@ export class GameService {
       if (!isZoneInPhase(zone, run.phase)) {
         throw new HttpError(400, 'Zone is not accessible in the current phase');
       }
+      if (run.phase === 'pregame') {
+        if (run.plan === 'pending') {
+          throw new HttpError(
+            400,
+            locale === 'es'
+              ? 'Primero organizá el plan en tu celular [P]'
+              : 'Organize your night plan on your phone [P] first',
+          );
+        }
+        const allowsHousePregame = run.plan === 'pregame_friends' || run.plan === 'friends';
+        if (!allowsHousePregame && zone !== 'bedroom') {
+          throw new HttpError(
+            400,
+            locale === 'es'
+              ? 'Elegiste salir directo al boliche sin previa en casa'
+              : 'You chose to head straight to the club without a house pre-game',
+          );
+        }
+      }
       if (run.zone === zone) {
         return this.serializeRun(tx, run, locale);
       }
@@ -460,7 +531,7 @@ export class GameService {
 
   async choosePlan(
     runId: number,
-    plan: 'friends' | 'solo',
+    plan: Exclude<NightPlan, 'pending'>,
     caller: CallerContext,
     locale: Locale,
   ): Promise<RunView> {
@@ -479,28 +550,44 @@ export class GameService {
         throw new HttpError(409, 'Night plan was already chosen');
       }
 
-      run.plan = plan;
-      if (plan === 'friends') {
+      const normalizedPlan: Exclude<NightPlan, 'pending'> =
+        plan === 'friends' ? 'pregame_friends' : plan === 'solo' ? 'direct_solo' : plan;
+
+      run.plan = normalizedPlan;
+      let madeFriend = false;
+      let msg = '';
+
+      if (normalizedPlan === 'pregame_friends') {
         run.friends += 1;
         run.hype += 8;
+        madeFriend = true;
+        msg =
+          locale === 'es'
+            ? 'Plan confirmado: ¡previa en casa con los pibes! Salí al living (+1 amigo, +8 hype)'
+            : 'Plan set: house pre-game with the squad! Head to the living room (+1 friend, +8 hype)';
+      } else if (normalizedPlan === 'direct_friends') {
+        run.friends += 1;
+        run.hype += 6;
+        run.energy = Math.min(100, run.energy + 10);
+        madeFriend = true;
+        msg =
+          locale === 'es'
+            ? 'Plan confirmado: ¡directo al boliche con los pibes! Agarrá DNI + entrada QR y salí por la puerta.'
+            : 'Plan set: straight to the club with the squad! Grab your ID + QR ticket and head out.';
       } else {
         run.cash += 15;
         run.hype += 4;
+        msg =
+          locale === 'es'
+            ? 'Plan confirmado: directo al boliche solo (+$15 ahorrados). Agarrá DNI + QR y salí.'
+            : 'Plan set: straight to the club solo (+$15 saved). Grab your ID + QR and head out.';
       }
+
       run.score = calculateScore(this.readStats(run), 'active');
-      this.logTurn(tx, run, 'transition', `plan:${plan}`);
+      this.logTurn(tx, run, 'transition', `plan:${normalizedPlan}`);
       await tx.flush();
 
-      const msg =
-        plan === 'friends'
-          ? locale === 'es'
-            ? 'Plan confirmado: ¡previa con los pibes! (+1 amigo, +8 hype)'
-            : 'Plan set: pre-game with the squad! (+1 friend, +8 hype)'
-          : locale === 'es'
-            ? 'Plan confirmado: salís solo (+$15 ahorrados). Ojo con las peleas.'
-            : 'Plan set: rolling solo (+$15 saved). Watch out for trouble.';
-
-      return this.serializeRun(tx, run, locale, msg, plan === 'friends');
+      return this.serializeRun(tx, run, locale, msg, madeFriend);
     });
   }
 
@@ -585,6 +672,20 @@ export class GameService {
       if (run.phase !== 'pregame') {
         throw new HttpError(409, 'You are already at the club');
       }
+      if (run.plan === 'pending') {
+        throw new HttpError(
+          400,
+          locale === 'es'
+            ? 'Primero organizá el plan en tu celular [P]'
+            : 'Organize your night plan on your phone [P] first',
+        );
+      }
+
+      const isDirect =
+        run.plan === 'direct_friends' || run.plan === 'direct_solo' || run.plan === 'solo';
+      const travelMinutes = isDirect
+        ? Math.max(TRANSITION_MINUTES, 80 - run.minuteOfNight)
+        : TRANSITION_MINUTES;
 
       // Bus ride deltas
       let alcoholDelta = 0;
@@ -608,7 +709,7 @@ export class GameService {
       const nextStats = applyDeltas(
         this.readStats(run),
         {
-          minutes: TRANSITION_MINUTES,
+          minutes: travelMinutes,
           cashDelta: 0,
           alcoholDelta,
           hypeDelta,
@@ -765,6 +866,191 @@ export class GameService {
       await tx.flush();
 
       return this.serializeRun(tx, run, locale, message, madeNewFriend);
+    });
+  }
+
+  async talkToNpc(
+    runId: number,
+    npcId: string,
+    topic: NpcTopic,
+    caller: CallerContext,
+    locale: Locale,
+  ): Promise<{ run: RunView; dialogue: NpcDialogueView }> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      await tx.populate(run, ['archetype']);
+
+      const profile = getNpcProfile(npcId);
+      if (!profile || !profile.zones.includes(run.zone)) {
+        throw new HttpError(404, 'That person is not in this area');
+      }
+
+      const relations = { ...(run.npcRelations ?? {}) };
+      const current: NpcRelationState = relations[npcId] ?? {
+        affinity: profile.initialAffinity,
+        befriended: false,
+        hostile: false,
+        talkedTopics: [],
+      };
+
+      const affinityBefore = current.affinity;
+
+      if (current.hostile && topic !== 'rude') {
+        const blockedReply =
+          locale === 'es'
+            ? 'Ni me hables, ya tiraste cualquiera recién. Cortala acá.'
+            : 'Do not even talk to me after that disrespect. Walk away.';
+        const view = await this.serializeRun(tx, run, locale);
+        return {
+          run: view,
+          dialogue: {
+            npcId: profile.id,
+            npcName: profile.name,
+            topic,
+            playerLine:
+              locale === 'es' ? 'Che, pará, hablemos bien...' : 'Hey, wait, let us talk...',
+            npcReply: blockedReply,
+            affinityBefore,
+            affinityAfter: affinityBefore,
+            affinityDelta: 0,
+            becameFriends: false,
+            fightTriggered: false,
+            fightOutcome: 'none',
+          },
+        };
+      }
+
+      const alreadyTalked = current.talkedTopics.includes(topic);
+      const exchange = evaluateNpcTopicExchange(profile, topic, alreadyTalked, run.alcohol);
+      const affinityAfter = Math.max(0, Math.min(100, affinityBefore + exchange.affinityDelta));
+      const actualDelta = affinityAfter - affinityBefore;
+
+      let hypeDelta = exchange.hypeDelta;
+      let energyDelta = -3;
+      let minutes = 8;
+      let friendsDelta = 0;
+      let becameFriends = false;
+      let fightTriggered = false;
+      let fightOutcome: NpcDialogueView['fightOutcome'] = 'none';
+      let forcedEndingCode: string | undefined;
+
+      let replyText = resolveLocalizedText(exchange.reply, locale);
+      const playerLine = resolveLocalizedText(exchange.playerLine, locale);
+
+      const nextRel: NpcRelationState = {
+        affinity: affinityAfter,
+        befriended: current.befriended,
+        hostile: current.hostile,
+        talkedTopics: alreadyTalked ? current.talkedTopics : [...current.talkedTopics, topic],
+      };
+
+      if (!nextRel.befriended && !nextRel.hostile && affinityAfter >= 80) {
+        nextRel.befriended = true;
+        becameFriends = true;
+        friendsDelta = 1;
+        hypeDelta += 10;
+        replyText +=
+          locale === 'es'
+            ? ` ¡Me caíste genial, sumate a nuestro grupo esta noche! (+1 Amigo)`
+            : ` You are awesome, roll with us tonight! (+1 Friend)`;
+      }
+
+      const provokesFight =
+        (topic === 'rude' &&
+          (current.hostile ||
+            affinityAfter <= 28 ||
+            (profile.temperament === 'hothead' && affinityAfter <= 36) ||
+            (run.alcohol >= 58 && affinityAfter <= 40))) ||
+        affinityAfter <= 15;
+
+      if (provokesFight) {
+        fightTriggered = true;
+        nextRel.hostile = true;
+        minutes = 14;
+
+        if (run.friends >= 2) {
+          fightOutcome = 'friends_saved';
+          hypeDelta -= 10;
+          energyDelta -= 8;
+          replyText +=
+            locale === 'es'
+              ? ' ¡Se picó todo y casi se van a las piñas, pero tus amigos te frenaron a tiempo!'
+              : ' A fight nearly broke out, but your friends stepped in and pulled you back!';
+        } else if (run.alcohol >= 55 || current.hostile || run.energy <= 25) {
+          if (run.phase === 'club' && Math.random() < 0.55) {
+            fightOutcome = 'kicked_out';
+            forcedEndingCode = 'kicked-out';
+          } else {
+            fightOutcome = 'hospital';
+            forcedEndingCode = 'hospital-er';
+          }
+        } else {
+          fightOutcome = 'scuffle';
+          hypeDelta -= 16;
+          energyDelta -= 24;
+          replyText +=
+            locale === 'es'
+              ? ' ¡Se empujaron y ligaste un golpe por estar sin amigos cerca (-24% energía)! Una más y terminás afuera.'
+              : ' Shoves turned ugly and you took a hit with no friends nearby (-24% energy)! One more and your night is over.';
+        }
+      }
+
+      relations[npcId] = nextRel;
+      run.npcRelations = relations;
+
+      const nextStats = applyDeltas(
+        this.readStats(run),
+        {
+          minutes,
+          cashDelta: 0,
+          alcoholDelta: -2,
+          hypeDelta,
+          bladderDelta: 2,
+          energyDelta,
+          friendsDelta,
+        },
+        this.getModifiers(run.archetype),
+      );
+      this.writeStats(run, nextStats);
+      this.logTurn(tx, run, 'npc_talk', `${npcId}:${topic}`);
+
+      await this.applyEndingIfNeeded(tx, run, forcedEndingCode);
+      await tx.flush();
+
+      const summaryMsg = becameFriends
+        ? locale === 'es'
+          ? `¡Pegaste re buena onda con ${profile.name}! (+1 amigo)`
+          : `Hit it off with ${profile.name}! (+1 friend)`
+        : fightTriggered
+          ? locale === 'es'
+            ? `¡Tensión y pelea con ${profile.name}!`
+            : `Fight broke out with ${profile.name}!`
+          : `${profile.name}: "${replyText}"`;
+
+      const view = await this.serializeRun(tx, run, locale, summaryMsg, becameFriends);
+      return {
+        run: view,
+        dialogue: {
+          npcId: profile.id,
+          npcName: profile.name,
+          topic,
+          playerLine,
+          npcReply: replyText,
+          affinityBefore,
+          affinityAfter,
+          affinityDelta: actualDelta,
+          becameFriends,
+          fightTriggered,
+          fightOutcome,
+        },
+      };
     });
   }
 

@@ -17,9 +17,19 @@ import {
   handlePickupId,
   handleResolveEventChoice,
   handleStartRun,
+  handleTalkToNpc,
 } from '@/handlers/game.handler';
 import type { ActionOptions } from '@/services/game.service';
-import type { ArchetypeView, BusChoice, GameZone, RunSummary, RunView } from '@/types/api';
+import type {
+  ArchetypeView,
+  BusChoice,
+  GameZone,
+  NpcDialogueView,
+  NpcTopic,
+  RunSummary,
+  RunView,
+  SelectableNightPlan,
+} from '@/types/api';
 
 export function PlayPage() {
   const { id } = useParams();
@@ -133,7 +143,7 @@ export function PlayPage() {
     }
   };
 
-  const handlePlanSelect = async (plan: 'friends' | 'solo') => {
+  const handlePlanSelect = async (plan: SelectableNightPlan) => {
     if (!run || busy) return;
     setError(null);
     setBusy(true);
@@ -141,6 +151,25 @@ export function PlayPage() {
       await syncRunResult(await handleChoosePlan(run.id, plan, locale));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleNpcTalk = async (
+    npcId: string,
+    topic: NpcTopic,
+  ): Promise<NpcDialogueView | null> => {
+    if (!run || busy) return null;
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await handleTalkToNpc(run.id, npcId, topic, locale);
+      await syncRunResult(result.run);
+      return result.dialogue;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+      return null;
     } finally {
       setBusy(false);
     }
@@ -217,6 +246,7 @@ export function PlayPage() {
           onChoosePlan={handlePlanSelect}
           onPickupId={handleIdPickup}
           onBuyTicket={handleTicketBuy}
+          onTalkToNpc={handleNpcTalk}
         />
         {run.pendingEvent && (
           <EventModal event={run.pendingEvent} busy={busy} onSelectChoice={handleChoiceClick} />

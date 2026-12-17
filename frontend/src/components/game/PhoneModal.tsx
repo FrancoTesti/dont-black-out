@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import type { RunView } from '@/types/api';
+import type { RunView, SelectableNightPlan } from '@/types/api';
 
 interface PhoneModalProps {
   run: RunView;
   busy: boolean;
-  onChoosePlan: (plan: 'friends' | 'solo') => void;
+  onChoosePlan: (plan: SelectableNightPlan) => void;
   onBuyTicket: () => void;
   onClose: () => void;
 }
@@ -25,6 +25,22 @@ export function PhoneModal({
 
   const canAffordTicket = run.stats.cash >= run.clubEntryFee;
 
+  const chosenReplyText = () => {
+    if (run.plan === 'pregame_friends' || run.plan === 'friends') {
+      return isEs
+        ? '¡Vengan para casa que hacemos previa acá antes de salir! 🥃'
+        : 'Come over to my place, pre-game here before the club! 🥃';
+    }
+    if (run.plan === 'direct_friends') {
+      return isEs
+        ? 'Salgo de la cama y nos vemos directo en el bondi para ir al boliche 🚌'
+        : 'Getting out of bed now, let us meet straight on the bus to the club 🚌';
+    }
+    return isEs
+      ? 'Hoy me mando directo al boliche solo, ¡nos cruzamos adentro!'
+      : 'Heading straight to the club solo tonight, see you inside!';
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="phone-frame" onClick={(e) => e.stopPropagation()}>
@@ -43,7 +59,7 @@ export function PhoneModal({
             className={tab === 'chat' ? 'is-active' : ''}
             onClick={() => setTab('chat')}
           >
-            💬 {isEs ? 'Chat' : 'Chat'}
+            💬 Chat
             {run.plan === 'pending' && <span className="phone-badge">1</span>}
           </button>
           <button
@@ -68,7 +84,7 @@ export function PhoneModal({
             <div className="phone-chat">
               <div className="chat-header">
                 <strong>{isEs ? 'Los Pibes 🔥' : 'The Squad 🔥'}</strong>
-                <small>{isEs ? 'Santi, Mica, Tomi' : 'Santi, Mica, Tomi'}</small>
+                <small>Santi, Mica, Tomi</small>
               </div>
 
               <div className="chat-messages">
@@ -76,30 +92,22 @@ export function PhoneModal({
                   <span className="chat-sender">Santi</span>
                   <p>
                     {isEs
-                      ? 'Eu! Hoy explotan las barras LED del boliche 🪩 ¿Qué plan pintó?'
-                      : 'Yo! The club is gonna be packed tonight 🪩 What is the plan?'}
+                      ? '¡Eu! ¿Seguís tirado en la cama? Hoy explota el boliche 🪩 ¿Hacemos previa en tu casa o vamos directo?'
+                      : 'Yo! Still in bed? The club is packed tonight 🪩 Pre-game at yours or head straight there?'}
                   </p>
                 </div>
                 <div className="chat-bubble is-in">
                   <span className="chat-sender">Mica</span>
                   <p>
                     {isEs
-                      ? 'Acordate de sacar la entrada QR por acá y llevar el DNI, el patovica está re estricto!'
-                      : 'Remember to buy the QR ticket here and grab your ID, security is super strict!'}
+                      ? 'Decidí por acá así nos organizamos, y no te olvides la entrada QR ni el DNI de tu mesa de luz!'
+                      : 'Pick the plan here so we organize, and do not forget your QR ticket and ID on your nightstand!'}
                   </p>
                 </div>
 
                 {run.plan !== 'pending' && (
                   <div className="chat-bubble is-out">
-                    <p>
-                      {run.plan === 'friends'
-                        ? isEs
-                          ? '¡Vengan para casa que armamos previa! 🥃'
-                          : 'Come over, pre-game at my place! 🥃'
-                        : isEs
-                          ? 'Hoy salgo solo a ver qué onda, ¡nos cruzamos adentro!'
-                          : 'Rolling solo tonight, see you guys inside!'}
-                    </p>
+                    <p>{chosenReplyText()}</p>
                   </div>
                 )}
               </div>
@@ -110,19 +118,31 @@ export function PhoneModal({
                     type="button"
                     className="btn btn-primary"
                     disabled={busy}
-                    onClick={() => onChoosePlan('friends')}
+                    onClick={() => onChoosePlan('pregame_friends')}
                   >
                     {isEs
-                      ? 'Previa con los pibes (+1 amigo, +8 hype)'
-                      : 'Pre-game with squad (+1 friend, +8 hype)'}
+                      ? '🏠 Hacer previa en casa con los pibes (+1 amigo, +8 hype)'
+                      : '🏠 Host pre-game with squad (+1 friend, +8 hype)'}
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => onChoosePlan('solo')}
+                    onClick={() => onChoosePlan('direct_friends')}
                   >
-                    {isEs ? 'Salir solo (+$15 ahorrados)' : 'Go solo (+$15 saved)'}
+                    {isEs
+                      ? '🚌 Ir directo al boliche con amigos (+1 amigo, +10% energía)'
+                      : '🚌 Go straight to club with friends (+1 friend, +10% energy)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={busy}
+                    onClick={() => onChoosePlan('direct_solo')}
+                  >
+                    {isEs
+                      ? '🚶 Ir directo al boliche solo (+$15 ahorrados)'
+                      : '🚶 Go straight to club solo (+$15 saved)'}
                   </button>
                 </div>
               )}
@@ -171,7 +191,9 @@ export function PhoneModal({
               <ul>
                 <li className={run.plan !== 'pending' ? 'is-ok' : ''}>
                   {run.plan !== 'pending' ? '✅' : '⬜'}{' '}
-                  {isEs ? 'Elegir plan en el chat' : 'Choose your plan in chat'}
+                  {isEs
+                    ? 'Organizar en el chat (¿previa o directo?)'
+                    : 'Organize in chat (pre-game or direct?)'}
                 </li>
                 <li className={run.hasId ? 'is-ok' : ''}>
                   {run.hasId ? '✅' : '⬜'}{' '}

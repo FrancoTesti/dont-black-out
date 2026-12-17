@@ -6,6 +6,7 @@ import {
   eventChoiceSchema,
   goToClubSchema,
   moveSchema,
+  npcTalkSchema,
   runIdParamSchema,
 } from '../schemas/game.schema';
 import type { CallerContext, GameService } from '../services/game.service';
@@ -117,6 +118,18 @@ export class GameController {
         pace,
       );
       res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  talkToNpc = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { npcId, topic } = npcTalkSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const result = await this.gameService.talkToNpc(runId, npcId, topic, readCaller(req), locale);
+      res.json(result);
     } catch (err) {
       next(err);
     }

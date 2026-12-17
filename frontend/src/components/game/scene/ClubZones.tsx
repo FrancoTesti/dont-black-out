@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
-  FriendGroup,
   NightSkyBackdrop,
   PottedPlant,
   RoomShell,
@@ -14,46 +13,18 @@ import {
   type HairStyle,
 } from './ToonPrimitives';
 
-interface ZoneProps {
-  friends: number;
-}
-
-const CROWD_MEMBERS: Array<{
+const VIP_BALCONY_SILHOUETTES: Array<{
   pos: [number, number, number];
   rotY: number;
-  shirt: string;
-  jacket?: string;
-  pants: string;
-  skin: string;
-  hair: string;
   hairStyle: HairStyle;
-  handsUp?: boolean;
 }> = [
-  // Ground floor crowd (18 varied people!)
-  { pos: [-4.5, 0, -4.5], rotY: 0.4, shirt: '#f8fafc', jacket: '#1e293b', pants: '#0f172a', skin: '#f1c27d', hair: '#1c1208', hairStyle: 'short', handsUp: true },
-  { pos: [-2.6, 0, -4.9], rotY: 0.15, shirt: '#ec4899', pants: '#1e1b4b', skin: '#ffdbac', hair: '#6b3e26', hairStyle: 'long' },
-  { pos: [2.2, 0, -5.0], rotY: -0.2, shirt: '#38bdf8', jacket: '#0f172a', pants: '#1e293b', skin: '#e0ac69', hair: '#111118', hairStyle: 'cap', handsUp: true },
-  { pos: [4.6, 0, -4.3], rotY: -0.5, shirt: '#facc15', pants: '#334155', skin: '#c68642', hair: '#1f1612', hairStyle: 'curly' },
-  { pos: [-5.4, 0, -2.1], rotY: 0.9, shirt: '#a855f7', pants: '#111827', skin: '#f1c27d', hair: '#3b2314', hairStyle: 'long' },
-  { pos: [-3.4, 0, -2.8], rotY: 0.6, shirt: '#22c55e', jacket: '#18181b', pants: '#09090b', skin: '#d89b65', hair: '#111118', hairStyle: 'short' },
-  { pos: [3.6, 0, -2.2], rotY: -0.7, shirt: '#fb7185', pants: '#1e293b', skin: '#ffdbac', hair: '#854d0e', hairStyle: 'long', handsUp: true },
-  { pos: [5.5, 0, -1.5], rotY: -1.0, shirt: '#e2e8f0', jacket: '#312e81', pants: '#0f172a', skin: '#e0ac69', hair: '#18141e', hairStyle: 'short' },
-  { pos: [-5.0, 0, 0.8], rotY: 1.1, shirt: '#f97316', pants: '#1f2937', skin: '#c68642', hair: '#1c1208', hairStyle: 'curly' },
-  { pos: [-2.8, 0, 1.3], rotY: 0.5, shirt: '#06b6d4', pants: '#0f172a', skin: '#f1c27d', hair: '#2b1b12', hairStyle: 'cap' },
-  { pos: [0.6, 0, 0.9], rotY: -0.1, shirt: '#ffffff', jacket: '#09090b', pants: '#18181b', skin: '#ffdbac', hair: '#451a03', hairStyle: 'short', handsUp: true },
-  { pos: [3.2, 0, 1.6], rotY: -0.6, shirt: '#c084fc', pants: '#1e1b4b', skin: '#e0ac69', hair: '#111118', hairStyle: 'long' },
-  { pos: [5.2, 0, 2.0], rotY: -1.1, shirt: '#ef4444', pants: '#111827', skin: '#d89b65', hair: '#231709', hairStyle: 'short' },
-  { pos: [-4.2, 0, 3.6], rotY: 0.8, shirt: '#fde047', jacket: '#1e293b', pants: '#0f172a', skin: '#f1c27d', hair: '#713f12', hairStyle: 'long' },
-  { pos: [4.4, 0, 3.8], rotY: -0.9, shirt: '#2dd4bf', pants: '#1e293b', skin: '#c68642', hair: '#09090b', hairStyle: 'curly' },
-  { pos: [-1.6, 0, -3.6], rotY: 0.25, shirt: '#f472b6', pants: '#18181b', skin: '#ffdbac', hair: '#292524', hairStyle: 'long', handsUp: true },
-  // 2nd floor VIP balcony silhouettes (on top of right balcony y = 3.6)
-  { pos: [8.4, 3.6, -4.0], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'long', handsUp: true },
-  { pos: [8.4, 3.6, -2.1], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'short', handsUp: true },
-  { pos: [8.4, 3.6, -0.2], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'curly', handsUp: true },
-  { pos: [8.4, 3.6, 1.7], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'long', handsUp: true },
+  { pos: [8.4, 3.6, -4.0], rotY: -Math.PI / 2, hairStyle: 'long' },
+  { pos: [8.4, 3.6, -2.1], rotY: -Math.PI / 2, hairStyle: 'short' },
+  { pos: [8.4, 3.6, -0.2], rotY: -Math.PI / 2, hairStyle: 'curly' },
+  { pos: [8.4, 3.6, 1.7], rotY: -Math.PI / 2, hairStyle: 'long' },
 ];
 
-export function DanceFloorScene({ friends }: ZoneProps) {
+export function DanceFloorScene() {
   const discoRef = useRef<THREE.Group>(null);
   const lightARef = useRef<THREE.PointLight>(null);
   const lightBRef = useRef<THREE.PointLight>(null);
@@ -326,42 +297,28 @@ export function DanceFloorScene({ friends }: ZoneProps) {
         </mesh>
       </group>
 
-      {/* Huge diverse crowd (ground floor + VIP balcony) */}
-      {CROWD_MEMBERS.map((person, idx) => (
+      {/* Upper VIP balcony silhouettes */}
+      {VIP_BALCONY_SILHOUETTES.map((person, idx) => (
         <StylizedCharacter
           key={idx}
           position={person.pos}
           rotationY={person.rotY}
-          shirtColor={person.shirt}
-          jacketColor={person.jacket}
-          pantsColor={person.pants}
-          skinColor={person.skin}
-          hairColor={person.hair}
+          shirtColor="#09090f"
+          pantsColor="#05050a"
+          skinColor="#141220"
+          hairColor="#05050a"
           hairStyle={person.hairStyle}
-          bobSpeed={4.6 + (idx % 5) * 0.35}
+          bobSpeed={4.6 + idx * 0.35}
           bobAmount={0.08}
           phaseOffset={idx * 0.7}
-          handsUp={person.handsUp}
+          handsUp
         />
       ))}
-
-      {/* Player's friends dancing */}
-      <FriendGroup
-        count={friends}
-        dancing
-        spots={[
-          { pos: [-1.4, 0, -1.6], rotY: 0.4 },
-          { pos: [1.5, 0, -1.8], rotY: -0.4 },
-          { pos: [-0.2, 0, -3.2], rotY: 0 },
-          { pos: [-2.2, 0, 0.1], rotY: 0.7 },
-          { pos: [2.2, 0, -0.2], rotY: -0.7 },
-        ]}
-      />
     </group>
   );
 }
 
-export function ClubBarScene({ friends }: ZoneProps) {
+export function ClubBarScene() {
   const bottleColors = ['#ffbe0b', '#38e8ff', '#ff006e', '#35e08a', '#fb5607', '#9b5de5'];
 
   return (
@@ -426,25 +383,6 @@ export function ClubBarScene({ friends }: ZoneProps) {
       {/* Neon bar sign frame */}
       <ToonBox args={[2.5, 0.62, 0.1]} position={[0, 3.05, -3.72]} color="#120810" />
       <ToonBox args={[2.25, 0.38, 0.12]} position={[0, 3.05, -3.7]} color="#38e8ff" emissive="#38e8ff" emissiveIntensity={1.35} />
-
-      {/* Bartender */}
-      <StylizedCharacter
-        position={[0.2, 0, -2.75]}
-        shirtColor="#111118"
-        skinColor="#e0ac69"
-        hairColor="#2b1b12"
-        bobSpeed={1.8}
-        bobAmount={0.02}
-      />
-
-      <FriendGroup
-        count={Math.min(friends, 3)}
-        spots={[
-          { pos: [-2.8, 0, -1.0], rotY: 0.9 },
-          { pos: [2.8, 0, -1.1], rotY: -0.9 },
-          { pos: [1.3, 0, -0.1], rotY: -0.5 },
-        ]}
-      />
     </group>
   );
 }
@@ -491,7 +429,7 @@ export function ClubRestroomScene() {
   );
 }
 
-export function ClubPatioScene({ friends }: ZoneProps) {
+export function ClubPatioScene() {
   return (
     <group>
       <ambientLight intensity={0.4} color="#5c7aa8" />
@@ -528,21 +466,11 @@ export function ClubPatioScene({ friends }: ZoneProps) {
 
       <PottedPlant position={[-3.4, 0, -3.1]} />
       <PottedPlant position={[3.5, 0, -3.0]} />
-
-      <FriendGroup
-        count={Math.min(friends, 4)}
-        spots={[
-          { pos: [-1.8, 0, -1.5], rotY: 0.7 },
-          { pos: [1.9, 0, -1.4], rotY: -0.7 },
-          { pos: [-0.8, 0, -2.0], rotY: 0.2 },
-          { pos: [0.9, 0, -2.0], rotY: -0.2 },
-        ]}
-      />
     </group>
   );
 }
 
-export function FoodStandScene({ friends }: ZoneProps) {
+export function FoodStandScene() {
   return (
     <group>
       <ambientLight intensity={0.44} color="#7d6b5d" />
@@ -592,15 +520,6 @@ export function FoodStandScene({ friends }: ZoneProps) {
         {[-1.1, 0, 1.1].map((x) => (
           <ToonSphere key={x} args={[0.08, 8, 8]} position={[x, 2.52, 0.5]} color="#fff3b0" emissive="#ffd166" emissiveIntensity={1.6} />
         ))}
-        {/* Vendor */}
-        <StylizedCharacter
-          position={[0, 0, -0.15]}
-          shirtColor="#f8f9fa"
-          skinColor="#d89b65"
-          hairColor="#1f1612"
-          bobSpeed={1.9}
-          bobAmount={0.02}
-        />
       </group>
 
       {/* High-top standing table */}
@@ -611,15 +530,6 @@ export function FoodStandScene({ friends }: ZoneProps) {
       </group>
 
       <PottedPlant position={[3.1, 0, -1.6]} />
-
-      <FriendGroup
-        count={Math.min(friends, 3)}
-        spots={[
-          { pos: [1.9, 0, -0.9], rotY: -0.7 },
-          { pos: [-1.4, 0, -0.8], rotY: 0.6 },
-          { pos: [0.4, 0, -0.6], rotY: -0.2 },
-        ]}
-      />
     </group>
   );
 }

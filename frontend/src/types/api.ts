@@ -1,6 +1,41 @@
 export type NightPhase = 'pregame' | 'club';
 
-export type NightPlan = 'pending' | 'friends' | 'solo';
+export type NightPlan =
+  | 'pending'
+  | 'pregame_friends'
+  | 'direct_friends'
+  | 'direct_solo'
+  | 'friends'
+  | 'solo';
+
+export type SelectableNightPlan = 'pregame_friends' | 'direct_friends' | 'direct_solo';
+
+export type NpcTopic = 'football' | 'university' | 'school' | 'music' | 'vibe' | 'rude';
+
+export interface ZoneNpcView {
+  id: string;
+  name: string;
+  bio: string;
+  greeting: string;
+  affinity: number;
+  befriended: boolean;
+  hostile: boolean;
+  talkedTopics: string[];
+}
+
+export interface NpcDialogueView {
+  npcId: string;
+  npcName: string;
+  topic: NpcTopic;
+  playerLine: string;
+  npcReply: string;
+  affinityBefore: number;
+  affinityAfter: number;
+  affinityDelta: number;
+  becameFriends: boolean;
+  fightTriggered: boolean;
+  fightOutcome: 'none' | 'friends_saved' | 'scuffle' | 'kicked_out' | 'hospital';
+}
 
 export type BusChoice = 'chat' | 'drink' | 'rest';
 
@@ -98,6 +133,7 @@ export interface RunView {
   availableZones: Array<{ code: GameZone; label: string; current: boolean }>;
   canGoToClub: boolean;
   clubEntryFee: number;
+  zoneNpcs: ZoneNpcView[];
   availableActions: RunActionView[];
   pendingEvent: RunEventView | null;
   ending: {

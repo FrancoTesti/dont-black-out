@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/context/LanguageContext';
@@ -9,14 +10,13 @@ interface GameHudProps {
   run: RunView;
   focused: ResolvedInteractable | null;
   heldDrink: HeldDrink | null;
-  locked: boolean;
+  inBed: boolean;
   modalOpen: boolean;
   busy: boolean;
-  hasStarted: boolean;
   error: string | null;
   localNotice: string | null;
-  onRequestLock: () => void;
   onOpenPhone: () => void;
+  onLeaveBed: () => void;
 }
 
 interface ObjectiveItem {
@@ -28,6 +28,7 @@ interface ObjectiveItem {
 
 function getObjectives(
   run: RunView,
+  isEs: boolean,
   hud: ReturnType<typeof useLanguage>['t']['game']['hud'],
 ): ObjectiveItem[] {
   const list: ObjectiveItem[] = [];
@@ -43,19 +44,35 @@ function getObjectives(
   }
 
   if (run.phase === 'pregame') {
+    const planText =
+      run.plan === 'pending'
+        ? isEs
+          ? '📱 [P] Organizá en el celu: ¿previa o directo?'
+          : '📱 [P] Organize on phone: pre-game or direct?'
+        : run.plan === 'pregame_friends' || run.plan === 'friends'
+          ? isEs
+            ? '📱 Plan: Previa en casa con los pibes'
+            : '📱 Plan: Pre-game at home'
+          : isEs
+            ? '📱 Plan: Directo al boliche'
+            : '📱 Plan: Straight to the club';
+
     list.push({
       id: 'plan',
-      text: run.plan === 'pending' ? '📱 [P] Elegí tu plan en el celular' : '📱 Plan elegido',
+      text: planText,
       done: run.plan !== 'pending',
+      urgent: run.plan === 'pending',
     });
     list.push({
       id: 'dni',
-      text: '🪪 Agarrá tu DNI (mesa de luz)',
+      text: isEs ? '🪪 Agarrá tu DNI (mesa de luz)' : '🪪 Grab your ID (nightstand)',
       done: run.hasId,
     });
     list.push({
       id: 'ticket',
-      text: `🎟️ [P] Comprá la entrada QR ($${run.clubEntryFee})`,
+      text: isEs
+        ? `🎟️ [P] Comprá la entrada QR ($${run.clubEntryFee})`
+        : `🎟️ [P] Buy QR ticket ($${run.clubEntryFee})`,
       done: run.hasTicket,
     });
     list.push({
@@ -88,22 +105,23 @@ export function GameHud({
   run,
   focused,
   heldDrink,
-  locked,
+  inBed,
   modalOpen,
   busy,
-  hasStarted,
   error,
   localNotice,
-  onRequestLock,
   onOpenPhone,
+  onLeaveBed,
 }: GameHudProps) {
   const { locale, t } = useLanguage();
   const isEs = locale === 'es';
-  const objectives = getObjectives(run, t.game.hud);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const objectives = getObjectives(run, isEs, t.game.hud);
   const { alcohol, hype, bladder, energy, cash, friends, score } = run.stats;
-  const showPauseOverlay = !locked && !run.pendingEvent && !modalOpen;
   const hasPhoneAlert =
     run.plan === 'pending' || (!run.hasTicket && run.phase === 'pregame');
+  const activeWorld = !run.pendingEvent && !modalOpen;
 
   const meters = [
     { key: 'alcohol', label: t.game.stats.alcohol, value: alcohol, suffix: '%', color: alcohol >= 75 ? '#ff3b5c' : '#ff9f1c' },
@@ -164,12 +182,54 @@ export function GameHud({
             >
               📱 [P] {isEs ? 'Celu' : 'Phone'}
             </button>
+            <button
+              type="button"
+              className="fps-menu-pill"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Menu"
+            >
+              ☰
+            </button>
           </div>
+
+          {menuOpen && (
+            <div className="fps-quick-menu">
+              <Link to="/" className="btn btn-secondary">
+                {t.app.backHome}
+              </Link>
+              <Link to="/endings" className="btn btn-secondary">
+                {t.nav.endings}
+              </Link>
+              <Link to="/leaderboard" className="btn btn-secondary">
+                {t.nav.leaderboard}
+              </Link>
+              <LanguageSwitcher />
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Center crosshair & interact prompt */}
-      {locked && !run.pendingEvent && (
+      {/* Bed spawn banner */}
+      {inBed && run.zone === 'bedroom' && activeWorld && (
+        <div className="fps-bed-banner">
+          <span>
+            {isEs
+              ? '🛏️ Estás en tu cama · Te llegaron mensajes de los pibes'
+              : '🛏️ You are in bed · Messages from your friends arrived'}
+          </span>
+          <div className="fps-bed-actions">
+            <button type="button" className="btn btn-primary" onClick={onOpenPhone}>
+              {isEs ? '📱 Abrir celular [P]' : '📱 Open phone [P]'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onLeaveBed}>
+              {isEs ? 'Levantarse [WASD]' : 'Get up [WASD]'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Center crosshair & interact prompt (never hidden by pointer-lock state) */}
+      {activeWorld && (
         <div className="fps-center">
           <div className={`fps-crosshair ${focused ? 'is-active' : ''}`} aria-hidden="true" />
           {focused && (
@@ -190,7 +250,7 @@ export function GameHud({
       )}
 
       {/* Held drink badge (bottom-right) */}
-      {heldDrink && locked && !run.pendingEvent && (
+      {heldDrink && activeWorld && (
         <div className="fps-held-drink">
           <div className="fps-held-head">
             <strong>
@@ -245,40 +305,6 @@ export function GameHud({
 
         <p className="fps-controls-strip">{t.game.hud.controlsHint}</p>
       </div>
-
-      {/* Click-to-play / Pause overlay */}
-      {showPauseOverlay && (
-        <div className="fps-pause-overlay" onClick={onRequestLock}>
-          <div className="fps-pause-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{hasStarted ? t.game.hud.pausedTitle : t.app.title}</h2>
-            <p className="fps-pause-sub">{t.game.hud.clickToPlay}</p>
-
-            <ul className="fps-controls-list">
-              <li>{t.game.hud.controlsMove}</li>
-              <li>{t.game.hud.controlsLook}</li>
-              <li>{t.game.hud.controlsInteract}</li>
-              <li>{t.game.hud.controlsPause}</li>
-            </ul>
-
-            <button type="button" className="btn btn-primary fps-resume-btn" onClick={onRequestLock}>
-              {hasStarted ? t.game.hud.resume : t.home.playNow}
-            </button>
-
-            <div className="fps-pause-links">
-              <Link to="/" className="btn btn-secondary">
-                {t.app.backHome}
-              </Link>
-              <Link to="/endings" className="btn btn-secondary">
-                {t.nav.endings}
-              </Link>
-              <Link to="/leaderboard" className="btn btn-secondary">
-                {t.nav.leaderboard}
-              </Link>
-              <LanguageSwitcher />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

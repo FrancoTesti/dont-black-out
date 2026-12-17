@@ -12,7 +12,8 @@ Wake up in **your bedroom at 10:00 PM**, plan the night with your friends over t
 
 - **Free-roam turn-based sandbox:** Move freely between Pre-game and Club zones; every action advances the clock.
 - **3D POV cel-shaded scenes:** Real-time **React Three Fiber / Three.js** rooms with comic ink outlines, animated lighting (disco ball, equalizer bars, TV glow), mouse-driven POV look-around, and alcohol-driven camera sway, tilt, FOV shift, blur, and saturation effects.
-- **Bedroom start & phone:** Spawn in your bedroom, open the in-game phone (`P`) to chat with your group, pick a plan (with friends or solo), and buy a QR club ticket.
+- **Bedroom start & phone:** Spawn in bed in your bedroom, open the in-game phone (`P`) to choose whether to **host a pre-game with friends** or **head straight to the club** (with friends or solo) — you cannot leave your bedroom until you organize the night.
+- **Named NPCs, collisions & topic conversations:** Every person in the game has solid body collision, a 3D floating nameplate with a live **Affinity (Agrado)** bar (`0–100%`), and individual conversations across topics (*Football, University, High School, Music, Good Vibes, or Disrespectful Remarks*). Hit `80%+` affinity to add them as a friend; make rude comments and risk starting a fight!
 - **Bus ride & door check:** A 3D bus cinematic where you can chat, drink or rest, followed by a bouncer checking your **ID + QR ticket** — forget one and the night is over.
 - **Realistic drinks:** Water, beer, wine, fernet, vodka and energy drinks with per-drink strength, custom mixing (e.g. fernet 30% / cola 70%) and a 3D glass in hand you sip with left click — drinking fast hits harder.
 - **Living club:** A huge dance floor with a curved RGB LED tunnel, stepped DJ stage, a big crowd and named NPCs you can click to talk to.

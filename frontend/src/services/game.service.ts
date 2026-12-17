@@ -1,5 +1,14 @@
 import type { Locale } from '@/i18n/types';
-import type { BusChoice, GameZone, LeaderboardEntry, RunSummary, RunView } from '@/types/api';
+import type {
+  BusChoice,
+  GameZone,
+  LeaderboardEntry,
+  NpcDialogueView,
+  NpcTopic,
+  RunSummary,
+  RunView,
+  SelectableNightPlan,
+} from '@/types/api';
 import { api } from './api';
 
 export function createRun(archetypeCode: string, locale: Locale) {
@@ -19,7 +28,7 @@ export function moveZone(runId: number, zone: GameZone, locale: Locale, guestTok
 
 export function choosePlan(
   runId: number,
-  plan: 'friends' | 'solo',
+  plan: SelectableNightPlan,
   locale: Locale,
   guestToken?: string,
 ) {
@@ -79,6 +88,21 @@ export function performAction(
       ...(typeof options?.mixRatio === 'number' ? { mixRatio: options.mixRatio } : {}),
       ...(options?.pace ? { pace: options.pace } : {}),
     },
+    { locale, guestToken },
+  );
+}
+
+export function talkToNpc(
+  runId: number,
+  npcId: string,
+  topic: NpcTopic,
+  locale: Locale,
+  guestToken?: string,
+) {
+  return api<{ run: RunView; dialogue: NpcDialogueView }>(
+    `/runs/${runId}/npc-talk`,
+    'POST',
+    { npcId, topic },
     { locale, guestToken },
   );
 }

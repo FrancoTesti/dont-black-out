@@ -1896,3 +1896,217 @@ a {
   color: #ff99ac;
   border-color: #ff3b5c;
 }
+
+
+/* Bed spawn banner, compact HUD menu & NPC Conversation Modal */
+.fps-menu-pill {
+  background: rgba(18, 13, 31, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 0.2rem 0.62rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fps-menu-pill:hover {
+  border-color: var(--accent-alt);
+}
+
+.fps-quick-menu {
+  margin-top: 0.4rem;
+  background: rgba(16, 11, 28, 0.96);
+  border: 1.5px solid var(--surface-border);
+  border-radius: 12px;
+  padding: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  pointer-events: auto;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.fps-bed-banner {
+  position: absolute;
+  top: 5.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(18, 12, 34, 0.94);
+  border: 2px solid var(--accent-alt);
+  border-radius: 14px;
+  padding: 0.75rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  pointer-events: auto;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  z-index: 6;
+  text-align: center;
+  font-weight: 700;
+}
+
+.fps-bed-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.npc-chat-card {
+  max-width: 540px;
+  width: 94%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.npc-chat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.npc-chat-head h2 {
+  margin: 0.25rem 0 0.15rem;
+}
+
+.npc-bio {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.npc-affinity-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+}
+
+.npc-affinity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  margin-bottom: 0.4rem;
+}
+
+.npc-affinity-track {
+  height: 10px;
+}
+
+.npc-affinity-hint {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.delta-up {
+  color: #35e08a;
+  font-style: normal;
+}
+
+.delta-down {
+  color: #ff3b5c;
+  font-style: normal;
+}
+
+.npc-dialogue-feed {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.55rem;
+  background: rgba(8, 6, 16, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.npc-turn-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.is-fight-bubble {
+  border: 1.5px solid #ff3b5c !important;
+  background: rgba(255, 59, 92, 0.16) !important;
+}
+
+.is-friend-bubble {
+  border: 1.5px solid #35e08a !important;
+  background: rgba(53, 224, 138, 0.15) !important;
+}
+
+.npc-topic-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent-alt);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.npc-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.npc-topic-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--surface-border);
+  background: var(--surface-alt);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.npc-topic-btn:hover:not(:disabled) {
+  border-color: var(--accent-alt);
+  transform: translateY(-1px);
+}
+
+.npc-topic-btn.is-seen {
+  opacity: 0.72;
+}
+
+.npc-topic-btn.is-rude {
+  grid-column: 1 / -1;
+  border-color: rgba(255, 59, 92, 0.6);
+  background: rgba(255, 59, 92, 0.14);
+  color: #ffd6de;
+}
+
+.npc-topic-btn.is-rude:hover:not(:disabled) {
+  border-color: #ff3b5c;
+  background: rgba(255, 59, 92, 0.25);
+}
+
+.npc-leave-btn {
+  width: 100%;
+}
+
+@keyframes fightShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px) rotate(-1deg); }
+  40% { transform: translateX(10px) rotate(1deg); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(7px); }
+}
+
+.is-fight-shake {
+  animation: fightShake 0.45s ease;
+}

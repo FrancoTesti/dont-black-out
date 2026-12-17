@@ -41,7 +41,14 @@ export const eventChoiceSchema = z
 
 export const choosePlanSchema = z
   .object({
-    plan: z.enum(['friends', 'solo']),
+    plan: z.enum(['pregame_friends', 'direct_friends', 'direct_solo', 'friends', 'solo']),
+  })
+  .strict();
+
+export const npcTalkSchema = z
+  .object({
+    npcId: z.string().trim().min(1).max(40),
+    topic: z.enum(['football', 'university', 'school', 'music', 'vibe', 'rude']),
   })
   .strict();
 

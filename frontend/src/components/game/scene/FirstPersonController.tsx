@@ -2,9 +2,15 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameZone } from '@/types/api';
-import { ZONE_BOUNDS, ZONE_OBSTACLES, type Aabb, type ResolvedInteractable } from './interactables';
+import { getZoneObstacles, ZONE_BOUNDS, type Aabb, type ResolvedInteractable } from './interactables';
 
 const PLAYER_RADIUS = 0.34;
+const STANDING_EYE_HEIGHT = 1.6;
+const BED_EYE_HEIGHT = 1.06;
+const BED_POSITION: [number, number] = [-1.85, -2.15];
+const BED_GETUP_POSITION: [number, number] = [-0.42, -1.35];
+const LOOK_SENSITIVITY = 0.0022;
+const BASE_SPEED = 3.8;
 
 function resolveCircleAabb(pos: THREE.Vector3, box: Aabb, radius: number): void {
   const closestX = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
@@ -21,7 +27,6 @@ function resolveCircleAabb(pos: THREE.Vector3, box: Aabb, radius: number): void 
     pos.x += (dx / dist) * push;
     pos.z += (dz / dist) * push;
   } else {
-    // Player center is inside box: push out along nearest edge
     const leftPen = pos.x - box.minX;
     const rightPen = box.maxX - pos.x;
     const topPen = pos.z - box.minZ;
@@ -37,15 +42,12 @@ function resolveCircleAabb(pos: THREE.Vector3, box: Aabb, radius: number): void 
 interface FirstPersonControllerProps {
   zone: GameZone;
   alcohol: number;
-  locked: boolean;
+  inBed: boolean;
   frozen: boolean;
   interactables: ResolvedInteractable[];
+  onLeaveBed: () => void;
   onFocusChange: (item: ResolvedInteractable | null) => void;
 }
-
-const EYE_HEIGHT = 1.6;
-const LOOK_SENSITIVITY = 0.0022;
-const BASE_SPEED = 3.8;
 
 const tempForward = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
@@ -56,9 +58,10 @@ const tempToTarget = new THREE.Vector3();
 export function FirstPersonController({
   zone,
   alcohol,
-  locked,
+  inBed,
   frozen,
   interactables,
+  onLeaveBed,
   onFocusChange,
 }: FirstPersonControllerProps) {
   const { camera } = useThree();
@@ -67,30 +70,75 @@ export function FirstPersonController({
   const pitchRef = useRef(0);
   const posRef = useRef(new THREE.Vector3(0, 0, 2.3));
   const velRef = useRef(new THREE.Vector3(0, 0, 0));
+  const eyeHeightRef = useRef(STANDING_EYE_HEIGHT);
   const walkCycleRef = useRef(0);
   const lastFocusedIdRef = useRef<string | null>(null);
   const interactablesRef = useRef(interactables);
   const onFocusRef = useRef(onFocusChange);
+  const onLeaveBedRef = useRef(onLeaveBed);
+  const frozenRef = useRef(frozen);
+  const inBedRef = useRef(inBed);
 
   interactablesRef.current = interactables;
   onFocusRef.current = onFocusChange;
+  onLeaveBedRef.current = onLeaveBed;
+  frozenRef.current = frozen;
+  inBedRef.current = inBed;
 
-  // Reset player position when switching rooms
+  // Position player when entering a room (or spawning in bed on start)
   useEffect(() => {
     const bounds = ZONE_BOUNDS[zone];
-    posRef.current.set(bounds.spawn[0], 0, bounds.spawn[2]);
     velRef.current.set(0, 0, 0);
-    yawRef.current = bounds.spawnYaw ?? 0;
-    pitchRef.current = 0;
     lastFocusedIdRef.current = null;
     onFocusRef.current(null);
+
+    if (zone === 'bedroom' && inBedRef.current) {
+      posRef.current.set(BED_POSITION[0], 0, BED_POSITION[1]);
+      yawRef.current = -2.42;
+      pitchRef.current = -0.06;
+      eyeHeightRef.current = BED_EYE_HEIGHT;
+    } else {
+      posRef.current.set(bounds.spawn[0], 0, bounds.spawn[2]);
+      yawRef.current = bounds.spawnYaw ?? 0;
+      pitchRef.current = 0;
+      eyeHeightRef.current = STANDING_EYE_HEIGHT;
+    }
   }, [zone]);
+
+  // Step smoothly beside the bed when transitioning out of bed
+  useEffect(() => {
+    if (zone === 'bedroom' && !inBed) {
+      const distToBed = Math.hypot(
+        posRef.current.x - BED_POSITION[0],
+        posRef.current.z - BED_POSITION[1],
+      );
+      if (distToBed < 0.8) {
+        posRef.current.set(BED_GETUP_POSITION[0], 0, BED_GETUP_POSITION[1]);
+      }
+    }
+  }, [inBed, zone]);
 
   // Keyboard & mouse-look listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      if (
+        [
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+        ].includes(e.code)
+      ) {
         keysRef.current.add(e.code);
+        if (inBedRef.current && !frozenRef.current) {
+          onLeaveBedRef.current();
+        }
+      } else if (e.code === 'Space' && inBedRef.current && !frozenRef.current) {
+        onLeaveBedRef.current();
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -100,7 +148,10 @@ export function FirstPersonController({
       keysRef.current.clear();
     };
     const handleMouseMove = (e: MouseEvent) => {
-      if (!document.pointerLockElement) return;
+      if (frozenRef.current) return;
+      const isLocked = Boolean(document.pointerLockElement);
+      const isDragging = e.buttons === 1;
+      if (!isLocked && !isDragging) return;
       yawRef.current -= e.movementX * LOOK_SENSITIVITY;
       pitchRef.current -= e.movementY * LOOK_SENSITIVITY;
       pitchRef.current = Math.max(-1.15, Math.min(1.15, pitchRef.current));
@@ -122,11 +173,11 @@ export function FirstPersonController({
     const dt = Math.min(delta, 0.08);
     const t = clock.getElapsedTime();
     const drunk = Math.max(0, (alcohol - 20) / 80);
+    const lyingInBed = zone === 'bedroom' && inBed;
 
-    // Movement input
     let moveZ = 0;
     let moveX = 0;
-    if (locked && !frozen) {
+    if (!frozen && !lyingInBed) {
       const keys = keysRef.current;
       if (keys.has('KeyW') || keys.has('ArrowUp')) moveZ -= 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) moveZ += 1;
@@ -143,50 +194,57 @@ export function FirstPersonController({
       tempWish.normalize();
     }
 
-    // Drunk imbalance physics: lateral stumble + sluggish momentum
     const isMoving = tempWish.lengthSq() > 0.01;
     const speed = BASE_SPEED * (1 - drunk * 0.25);
-    const targetVx =
-      tempWish.x * speed +
-      (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.x : Math.sin(t * 1.3) * drunk * 0.28);
-    const targetVz =
-      tempWish.z * speed +
-      (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.z : Math.cos(t * 1.1) * drunk * 0.28);
+    const targetVx = lyingInBed
+      ? 0
+      : tempWish.x * speed +
+        (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.x : Math.sin(t * 1.3) * drunk * 0.28);
+    const targetVz = lyingInBed
+      ? 0
+      : tempWish.z * speed +
+        (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.z : Math.cos(t * 1.1) * drunk * 0.28);
 
-    const damping = 12 - drunk * 8.2; // crisp when sober, clumsy/sloppy when drunk
+    const damping = 12 - drunk * 8.2;
     const accel = 1 - Math.exp(-damping * dt);
     velRef.current.x = THREE.MathUtils.lerp(velRef.current.x, targetVx, accel);
     velRef.current.z = THREE.MathUtils.lerp(velRef.current.z, targetVz, accel);
 
-    // Apply velocity, resolve solid furniture collisions & clamp to room bounds
     const bounds = ZONE_BOUNDS[zone];
-    posRef.current.x += velRef.current.x * dt;
-    posRef.current.z += velRef.current.z * dt;
+    if (!lyingInBed) {
+      posRef.current.x += velRef.current.x * dt;
+      posRef.current.z += velRef.current.z * dt;
 
-    const obstacles = ZONE_OBSTACLES[zone] ?? [];
-    for (const box of obstacles) {
-      resolveCircleAabb(posRef.current, box, PLAYER_RADIUS);
+      const obstacles = getZoneObstacles(zone, false);
+      for (const box of obstacles) {
+        resolveCircleAabb(posRef.current, box, PLAYER_RADIUS);
+      }
+
+      posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, bounds.minX, bounds.maxX);
+      posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, bounds.minZ, bounds.maxZ);
     }
 
-    posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, bounds.minX, bounds.maxX);
-    posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, bounds.minZ, bounds.maxZ);
+    const targetEye = lyingInBed ? BED_EYE_HEIGHT : STANDING_EYE_HEIGHT;
+    eyeHeightRef.current = THREE.MathUtils.lerp(
+      eyeHeightRef.current,
+      targetEye,
+      1 - Math.exp(-10 * dt),
+    );
 
-    // Walking head-bob + drunken sway
     const horizSpeed = Math.hypot(velRef.current.x, velRef.current.z);
     if (horizSpeed > 0.2) {
       walkCycleRef.current += dt * (6.5 + horizSpeed * 1.1);
     }
     const bobY = Math.sin(walkCycleRef.current * 2) * Math.min(horizSpeed / BASE_SPEED, 1) * 0.045;
     const breathY = Math.sin(t * 1.9) * (0.018 + drunk * 0.045);
-    const swayX = Math.sin(t * (1.5 + drunk * 1.2)) * drunk * 0.14;
+    const swayX = lyingInBed ? 0 : Math.sin(t * (1.5 + drunk * 1.2)) * drunk * 0.14;
 
     camera.position.set(
       posRef.current.x + swayX,
-      EYE_HEIGHT + bobY + breathY,
+      eyeHeightRef.current + bobY + breathY,
       posRef.current.z,
     );
 
-    // Camera rotation with drunk roll tilt & gentle pitch drift
     const roll =
       Math.sin(t * (1.6 + drunk * 1.1)) * drunk * 0.13 +
       Math.cos(walkCycleRef.current) * Math.min(horizSpeed / BASE_SPEED, 1) * (0.01 + drunk * 0.045);
@@ -212,7 +270,12 @@ export function FirstPersonController({
     let bestScore = -Infinity;
 
     for (const item of interactablesRef.current) {
-      const aimY = item.visual === 'door' || item.visual === 'club-door' ? 1.15 : item.position[1] + 0.35;
+      const aimY =
+        item.visual === 'door' || item.visual === 'club-door'
+          ? 1.15
+          : item.visual === 'npc-ring'
+            ? 1.38
+            : item.position[1] + 0.35;
       tempToTarget.set(
         item.position[0] - camera.position.x,
         aimY - camera.position.y,

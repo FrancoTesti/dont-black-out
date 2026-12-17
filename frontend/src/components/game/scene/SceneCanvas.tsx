@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
-import type { GameZone } from '@/types/api';
+import type { GameZone, ZoneNpcView } from '@/types/api';
 import {
   ClubBarScene,
   ClubPatioScene,
@@ -19,6 +19,7 @@ import {
   PregamePatioScene,
   PregameRestroomScene,
 } from './PregameZones';
+import { ZoneNpcs3D } from './ZoneNpcs3D';
 
 const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
   bedroom: { bg: '#120d1f', fog: '#171126' },
@@ -33,28 +34,28 @@ const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
   food_stand: { bg: '#120b09', fog: '#1c120e' },
 };
 
-function ZoneWorld({ zone, friends }: { zone: GameZone; friends: number }) {
+function ZoneWorld({ zone }: { zone: GameZone }) {
   switch (zone) {
     case 'bedroom':
       return <BedroomScene />;
     case 'living_room':
-      return <LivingRoomScene friends={friends} />;
+      return <LivingRoomScene />;
     case 'kitchen':
-      return <KitchenScene friends={friends} />;
+      return <KitchenScene />;
     case 'pregame_restroom':
       return <PregameRestroomScene />;
     case 'pregame_patio':
-      return <PregamePatioScene friends={friends} />;
+      return <PregamePatioScene />;
     case 'dance_floor':
-      return <DanceFloorScene friends={friends} />;
+      return <DanceFloorScene />;
     case 'bar':
-      return <ClubBarScene friends={friends} />;
+      return <ClubBarScene />;
     case 'club_restroom':
       return <ClubRestroomScene />;
     case 'club_patio':
-      return <ClubPatioScene friends={friends} />;
+      return <ClubPatioScene />;
     case 'food_stand':
-      return <FoodStandScene friends={friends} />;
+      return <FoodStandScene />;
   }
 }
 
@@ -86,26 +87,28 @@ class WebGLErrorBoundary extends Component<
 interface SceneCanvasProps {
   zone: GameZone;
   alcohol: number;
-  friends: number;
-  locked: boolean;
+  inBed: boolean;
   frozen: boolean;
+  zoneNpcs: ZoneNpcView[];
   interactables: ResolvedInteractable[];
   focusedId: string | null;
   heldDrink: HeldDrink | null;
   handAnimation: HandAnimation | null;
+  onLeaveBed: () => void;
   onFocusChange: (item: ResolvedInteractable | null) => void;
 }
 
 export function SceneCanvas({
   zone,
   alcohol,
-  friends,
-  locked,
+  inBed,
   frozen,
+  zoneNpcs,
   interactables,
   focusedId,
   heldDrink,
   handAnimation,
+  onLeaveBed,
   onFocusChange,
 }: SceneCanvasProps) {
   const atmosphere = ZONE_ATMOSPHERE[zone];
@@ -123,13 +126,15 @@ export function SceneCanvas({
         <FirstPersonController
           zone={zone}
           alcohol={alcohol}
-          locked={locked}
+          inBed={inBed}
           frozen={frozen}
           interactables={interactables}
+          onLeaveBed={onLeaveBed}
           onFocusChange={onFocusChange}
         />
         <FirstPersonHand heldDrink={heldDrink} animation={handAnimation} />
-        <ZoneWorld key={zone} zone={zone} friends={friends} />
+        <ZoneWorld key={zone} zone={zone} />
+        <ZoneNpcs3D zone={zone} zoneNpcs={zoneNpcs} focusedId={focusedId} />
         <InteractableWorld items={interactables} focusedId={focusedId} />
       </Canvas>
     </WebGLErrorBoundary>

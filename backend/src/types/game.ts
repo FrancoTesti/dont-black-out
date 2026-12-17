@@ -2,7 +2,17 @@ import type { LocalizedText } from './i18n';
 
 export type NightPhase = 'pregame' | 'club';
 
-export type NightPlan = 'pending' | 'friends' | 'solo';
+export type NightPlan =
+  'pending' | 'pregame_friends' | 'direct_friends' | 'direct_solo' | 'friends' | 'solo';
+
+export type NpcTopic = 'football' | 'university' | 'school' | 'music' | 'vibe' | 'rude';
+
+export interface NpcRelationState {
+  affinity: number;
+  befriended: boolean;
+  hostile: boolean;
+  talkedTopics: string[];
+}
 
 export type GameZone =
   | 'bedroom'
@@ -20,7 +30,7 @@ export type RunStatus = 'active' | 'won' | 'lost';
 
 export type EndingCategory = 'victory' | 'defeat';
 
-export type ActionType = 'move' | 'consumable' | 'event_choice' | 'transition';
+export type ActionType = 'move' | 'consumable' | 'event_choice' | 'transition' | 'npc_talk';
 
 export interface EventChoice {
   code: string;

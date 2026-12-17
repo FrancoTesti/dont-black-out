@@ -65,7 +65,10 @@ Inspirado en `Class` del _Gestor de Rol_. Fomenta la rejugabilidad:
 
 ### Fase 1: Previa (`22:00` en adelante)
 
-- **Tu habitación (spawn):** arrancás en la cama. El celular (`P`) recibe mensajes de "Los Pibes": elegís el plan (**con amigos** → +1 amigo, +8 hype / **solo** → +$15, +4 hype), comprás la **entrada QR** ($15) y agarrás el **DNI** de la mesita de luz.
+- **Tu habitación (spawn en la cama):** arrancás acostado en tu cama y **no podés salir a la previa sin antes organizar el plan en el celular (`P`)**:
+  - **Hacer previa en casa con los pibes:** habilita el living, la cocina, el baño y el patio con tus amigos.
+  - **Ir directo al boliche (con amigos o solo):** salteás la previa en casa; agarrás el **DNI** de la mesita de luz, comprás la **entrada QR** ($15) y la puerta de tu cuarto te lleva directo al viaje en bondi + control del patovica.
+- **NPCs con nombre, colisión sólida y sistema de Agrado (0–100%):** cada persona del juego tiene nombre sobre la cabeza, colisión física y conversación individual por tópicos (**Fútbol, Universidad, Escuela, Música, Buena onda** o **Comentario feo/irrespetuoso**). Según sus gustos sube o baja el **Agrado** (`>= 80%` suma `+1 Amigo`; comentarios irrespetuosos bajan fuerte el agrado y pueden provocar **pelea**, donde tus amigos te frenan o terminás en la guardia / afuera del boliche).
 - **Living:** charlar, música, juegos tranqui, subir hype.
 - **Cocina / Heladera:** servir tragos (barato/gratis), tomar agua, picar algo.
 - **Baño:** bajar vejiga rápido (sin fila).

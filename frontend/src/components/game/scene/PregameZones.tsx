@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
-  FriendGroup,
   NightSkyBackdrop,
   PottedPlant,
   RoomShell,
@@ -11,10 +10,6 @@ import {
   ToonCylinder,
   ToonSphere,
 } from './ToonPrimitives';
-
-interface ZoneProps {
-  friends: number;
-}
 
 export function BedroomScene() {
   return (
@@ -89,7 +84,7 @@ export function BedroomScene() {
   );
 }
 
-export function LivingRoomScene({ friends }: ZoneProps) {
+export function LivingRoomScene() {
   const tvMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
   useFrame(({ clock }) => {
@@ -175,22 +170,11 @@ export function LivingRoomScene({ friends }: ZoneProps) {
 
       <StringLights y={3.15} z={-3.6} width={7.2} />
       <PottedPlant position={[-3.5, 0, -0.4]} />
-
-      <FriendGroup
-        count={friends}
-        spots={[
-          { pos: [-2.1, 0, -1.0], rotY: 0.9 },
-          { pos: [1.5, 0, -1.1], rotY: -0.7 },
-          { pos: [0.3, 0, -2.0], rotY: -0.1 },
-          { pos: [-1.4, 0, -0.1], rotY: 0.5 },
-          { pos: [2.6, 0, -0.1], rotY: -1.1 },
-        ]}
-      />
     </group>
   );
 }
 
-export function KitchenScene({ friends }: ZoneProps) {
+export function KitchenScene() {
   return (
     <group>
       <ambientLight intensity={0.55} color="#a8dadc" />
@@ -253,15 +237,6 @@ export function KitchenScene({ friends }: ZoneProps) {
       {/* Hanging pendant lamp */}
       <ToonCylinder args={[0.025, 0.025, 1.0, 6]} position={[0.1, 3.0, -0.8]} color="#111" />
       <ToonCylinder args={[0.16, 0.38, 0.28, 10]} position={[0.1, 2.42, -0.8]} color="#ffd166" emissive="#ffb703" emissiveIntensity={1.1} />
-
-      <FriendGroup
-        count={Math.min(friends, 3)}
-        spots={[
-          { pos: [-1.7, 0, -1.2], rotY: 0.7 },
-          { pos: [1.9, 0, -1.3], rotY: -0.6 },
-          { pos: [0.6, 0, -2.0], rotY: 0 },
-        ]}
-      />
     </group>
   );
 }
@@ -316,7 +291,7 @@ export function PregameRestroomScene() {
   );
 }
 
-export function PregamePatioScene({ friends }: ZoneProps) {
+export function PregamePatioScene() {
   return (
     <group>
       <ambientLight intensity={0.42} color="#6d8cb8" />
@@ -372,16 +347,6 @@ export function PregamePatioScene({ friends }: ZoneProps) {
       <PottedPlant position={[-3.4, 0, -2.8]} />
       <PottedPlant position={[3.3, 0, -2.9]} />
       <PottedPlant position={[-3.6, 0, -0.5]} />
-
-      <FriendGroup
-        count={Math.min(friends, 4)}
-        spots={[
-          { pos: [-2.1, 0, -1.7], rotY: 0.8 },
-          { pos: [2.1, 0, -1.5], rotY: -0.9 },
-          { pos: [-0.9, 0, -2.7], rotY: 0.3 },
-          { pos: [1.0, 0, -2.8], rotY: -0.4 },
-        ]}
-      />
     </group>
   );
 }

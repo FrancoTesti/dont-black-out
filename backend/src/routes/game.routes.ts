@@ -17,6 +17,7 @@ export function createGameRouter(
   router.post('/runs/:id/buy-ticket', optionalAuthMiddleware, controller.buyTicket);
   router.post('/runs/:id/go-to-club', optionalAuthMiddleware, controller.goToClub);
   router.post('/runs/:id/action', optionalAuthMiddleware, controller.performAction);
+  router.post('/runs/:id/npc-talk', optionalAuthMiddleware, controller.talkToNpc);
   router.post('/runs/:id/event-choice', optionalAuthMiddleware, controller.resolveEventChoice);
   router.get('/runs/:id/summary', optionalAuthMiddleware, controller.getSummary);
   router.get('/leaderboard', controller.getLeaderboard);

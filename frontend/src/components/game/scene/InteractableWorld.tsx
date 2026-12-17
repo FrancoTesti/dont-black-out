@@ -172,7 +172,19 @@ function InteractableItem({
         </>
       )}
 
-      {(item.visual === 'chat' || item.visual === 'restroom' || item.visual === 'air') && (
+      {item.visual === 'npc-ring' && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+          <ringGeometry args={[0.38, focused ? 0.56 : 0.46, 24]} />
+          <meshBasicMaterial
+            color={focused ? '#ffffff' : item.color}
+            transparent
+            opacity={focused ? 0.95 : 0.45}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+
+      {(item.visual === 'restroom' || item.visual === 'air') && (
         <BeaconMarker y={0.55} color={item.color} focused={focused} />
       )}
     </group>

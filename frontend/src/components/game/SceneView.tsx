@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { ActionOptions, DrinkPace } from '@/services/game.service';
-import type { BusChoice, GameZone, RunActionView, RunView } from '@/types/api';
+import type {
+  BusChoice,
+  GameZone,
+  NpcDialogueView,
+  NpcTopic,
+  RunActionView,
+  RunView,
+  SelectableNightPlan,
+} from '@/types/api';
 import { BusRideModal } from './BusRideModal';
 import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
+import { NpcChatModal } from './NpcChatModal';
 import { PhoneModal } from './PhoneModal';
 import { DRINK_SPECS, isDrinkCode } from './scene/drinkStyles';
 import type { HandAnimation, HandAnimType, HeldDrink } from './scene/FirstPersonHand';
@@ -18,42 +28,30 @@ interface SceneViewProps {
   onAction: (code: string, options?: ActionOptions) => void;
   onMoveZone: (zone: GameZone) => void;
   onGoToClub: (busChoice?: BusChoice) => void;
-  onChoosePlan: (plan: 'friends' | 'solo') => void;
+  onChoosePlan: (plan: SelectableNightPlan) => void;
   onPickupId: () => void;
   onBuyTicket: () => void;
+  onTalkToNpc: (npcId: string, topic: NpcTopic) => Promise<NpcDialogueView | null>;
 }
 
 function getAlcoholVisualStyle(alcohol: number): CSSProperties {
-  if (alcohol <= 25) return {};
-  if (alcohol <= 50) {
-    const sat = 1 + ((alcohol - 25) / 25) * 0.35;
-    return { filter: `saturate(${sat.toFixed(2)})` };
-  }
-  if (alcohol <= 78) {
-    const progress = (alcohol - 50) / 28;
-    const blur = (progress * 1.6).toFixed(2);
-    const shift = (progress * 4.5).toFixed(1);
-    return {
-      filter: `saturate(1.42) contrast(1.06) blur(${blur}px) drop-shadow(${shift}px 0 0 rgba(255, 0, 110, 0.35)) drop-shadow(-${shift}px 0 0 rgba(56, 232, 255, 0.35))`,
-    };
-  }
-  const progress = Math.min(1, (alcohol - 78) / 22);
-  const blur = (1.6 + progress * 1.8).toFixed(2);
-  const shift = (4.5 + progress * 6).toFixed(1);
+  if (alcohol < 25) return {};
+  const intensity = Math.min(1, (alcohol - 25) / 75);
+  const blurPx = (intensity * 1.65).toFixed(2);
+  const saturate = (1 + intensity * 0.42).toFixed(2);
+  const hueDeg = (intensity * 11).toFixed(1);
+
   return {
-    filter: `saturate(1.65) contrast(1.12) blur(${blur}px) drop-shadow(${shift}px 1px 0 rgba(255, 0, 110, 0.45)) drop-shadow(-${shift}px -1px 0 rgba(56, 232, 255, 0.45))`,
+    filter: `blur(${blurPx}px) saturate(${saturate}) hue-rotate(${hueDeg}deg)`,
   };
 }
 
 function computeDrinkPace(timestamps: number[]): DrinkPace {
   if (timestamps.length < 2) return 'normal';
-  let totalGap = 0;
-  for (let i = 1; i < timestamps.length; i++) {
-    totalGap += timestamps[i] - timestamps[i - 1];
-  }
-  const avgGapMs = totalGap / (timestamps.length - 1);
-  if (avgGapMs < 1500) return 'fast';
-  if (avgGapMs > 3400) return 'slow';
+  const totalElapsed = timestamps[timestamps.length - 1] - timestamps[0];
+  const avgIntervalMs = totalElapsed / (timestamps.length - 1);
+  if (avgIntervalMs < 1500) return 'fast';
+  if (avgIntervalMs > 3400) return 'slow';
   return 'normal';
 }
 
@@ -67,42 +65,52 @@ export function SceneView({
   onChoosePlan,
   onPickupId,
   onBuyTicket,
+  onTalkToNpc,
 }: SceneViewProps) {
   const { locale, t } = useLanguage();
   const isEs = locale === 'es';
   const stageRef = useRef<HTMLDivElement>(null);
-  const [locked, setLocked] = useState(false);
-  const [hasStarted, setHasStarted] = useState(false);
+  const [inBed, setInBed] = useState(run.zone === 'bedroom' && run.turnCount === 0);
+  const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [busOpen, setBusOpen] = useState(false);
-  const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
+  const [activeNpcId, setActiveNpcId] = useState<string | null>(null);
   const [heldDrink, setHeldDrink] = useState<HeldDrink | null>(null);
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
-  const anyModalOpen = mixerOpen || phoneOpen || busOpen;
+  const activeNpc = useMemo(
+    () => (activeNpcId ? (run.zoneNpcs ?? []).find((n) => n.id === activeNpcId) ?? null : null),
+    [activeNpcId, run.zoneNpcs],
+  );
 
+  const anyModalOpen = mixerOpen || phoneOpen || busOpen || Boolean(activeNpc);
   const focusedRef = useRef<ResolvedInteractable | null>(null);
-  const heldRef = useRef<HeldDrink | null>(null);
   const busyRef = useRef(busy);
-  const animCounterRef = useRef(0);
+  const heldRef = useRef<HeldDrink | null>(null);
   const lastSipAtRef = useRef(0);
+  const animTimerRef = useRef<number | undefined>(undefined);
+  const noticeTimerRef = useRef<number | undefined>(undefined);
 
   focusedRef.current = focused;
-  heldRef.current = heldDrink;
   busyRef.current = busy;
+  heldRef.current = heldDrink;
 
   const playHandAnim = useCallback((type: HandAnimType) => {
-    animCounterRef.current += 1;
-    setHandAnim({ type, id: animCounterRef.current });
+    window.clearTimeout(animTimerRef.current);
+    setHandAnim({ type, id: performance.now() });
+    animTimerRef.current = window.setTimeout(() => {
+      setHandAnim(null);
+    }, 1050);
   }, []);
 
   const flashNotice = useCallback((msg: string) => {
+    window.clearTimeout(noticeTimerRef.current);
     setLocalNotice(msg);
-    window.setTimeout(() => {
-      setLocalNotice((prev) => (prev === msg ? null : prev));
-    }, 2200);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setLocalNotice(null);
+    }, 2400);
   }, []);
 
   const availableDrinks = useMemo(
@@ -116,7 +124,14 @@ export function SceneView({
         goToClub: t.game.goToClub,
         goToPrefix: t.game.hud.goToPrefix,
         talkToPrefix: isEs ? 'Hablar con' : 'Talk to',
-        pickupIdLabel: isEs ? 'Agarrar DNI' : 'Grab ID card',
+        affinityLabel: isEs ? 'Agrado' : 'Affinity',
+        friendBadge: isEs ? 'Amigo' : 'Friend',
+        hostileBadge: isEs ? 'Bronca' : 'Hostile',
+        planFirstDoorTitle: isEs ? 'Puerta de tu habitación' : 'Bedroom door',
+        planFirstDoorSub: isEs
+          ? '📱 Primero organizá el plan en el celular [P]'
+          : '📱 Organize your plan on your phone [P] first',
+        pickupIdLabel: isEs ? 'Agarrar tu DNI' : 'Pick up your ID',
         mixerLabel: t.game.hud.mixerLabel,
         mixerSub: t.game.hud.mixerSub,
         free: t.game.free,
@@ -134,23 +149,24 @@ export function SceneView({
     ],
   );
 
-  // Sync pointer lock state
+  // Clean up pointer lock on unmount
   useEffect(() => {
-    const handleChange = () => {
-      const isNowLocked = document.pointerLockElement === stageRef.current;
-      setLocked(isNowLocked);
-      if (isNowLocked) setHasStarted(true);
-    };
-    document.addEventListener('pointerlockchange', handleChange);
     return () => {
-      document.removeEventListener('pointerlockchange', handleChange);
       if (document.pointerLockElement === stageRef.current) {
         document.exitPointerLock?.();
       }
     };
   }, []);
 
-  // Automatically release pointer lock when a modal opens; trigger fight animation on conflict events
+  // Close NPC chat if moving zones
+  useEffect(() => {
+    setActiveNpcId(null);
+    if (run.zone !== 'bedroom') {
+      setInBed(false);
+    }
+  }, [run.zone]);
+
+  // Release pointer lock whenever a modal or event opens so the cursor is free
   useEffect(() => {
     if (run.pendingEvent || anyModalOpen) {
       if (document.pointerLockElement) {
@@ -162,37 +178,25 @@ export function SceneView({
     }
   }, [anyModalOpen, playHandAnim, run.pendingEvent]);
 
-  const requestLock = useCallback(() => {
-    if (run.pendingEvent || anyModalOpen) return;
-    stageRef.current?.requestPointerLock?.();
-  }, [anyModalOpen, run.pendingEvent]);
-
-  const handleGrabDrink = useCallback(
-    (action: RunActionView, mixRatio?: number) => {
-      const spec = DRINK_SPECS[action.code];
-      const totalSips = spec?.sips ?? 4;
-      setHeldDrink({
-        code: action.code,
-        name: action.name,
-        mixRatio,
-        sipsLeft: totalSips,
-        totalSips,
-        sipTimestamps: [],
-      });
-      setMixerOpen(false);
-      // Re-enter pointer lock shortly after closing modal
-      window.setTimeout(() => {
-        stageRef.current?.requestPointerLock?.();
-      }, 60);
-    },
-    [],
-  );
+  const handleGrabDrink = useCallback((action: RunActionView, mixRatio?: number) => {
+    const spec = DRINK_SPECS[action.code];
+    const totalSips = spec?.sips ?? 4;
+    setHeldDrink({
+      code: action.code,
+      name: action.name,
+      mixRatio,
+      sipsLeft: totalSips,
+      totalSips,
+      sipTimestamps: [],
+    });
+    setMixerOpen(false);
+  }, []);
 
   const takeSip = useCallback(() => {
     const drink = heldRef.current;
-    if (!drink || busyRef.current || run.pendingEvent || mixerOpen) return;
+    if (!drink || busyRef.current || run.pendingEvent || anyModalOpen) return;
     const now = performance.now();
-    if (now - lastSipAtRef.current < 480) return; // wait for sip animation cooldown
+    if (now - lastSipAtRef.current < 480) return;
     lastSipAtRef.current = now;
 
     playHandAnim('sip');
@@ -210,44 +214,67 @@ export function SceneView({
         sipTimestamps: nextTimestamps,
       });
     }
-  }, [mixerOpen, onAction, playHandAnim, run.pendingEvent]);
+  }, [anyModalOpen, onAction, playHandAnim, run.pendingEvent]);
 
-  const triggerFocused = useCallback(() => {
+  // Returns true if the interaction opened a modal (so pointer lock should NOT be requested)
+  const triggerFocused = useCallback((): boolean => {
     const item = focusedRef.current;
-    if (!item || item.disabled || busyRef.current || run.pendingEvent || anyModalOpen) return;
+    if (!item || item.disabled || busyRef.current || run.pendingEvent || anyModalOpen) {
+      return false;
+    }
+
+    if (item.kind === 'open-phone') {
+      setPhoneOpen(true);
+      return true;
+    }
+
+    if (item.kind === 'npc') {
+      setActiveNpcId(item.targetCode);
+      playHandAnim('chat');
+      return true;
+    }
 
     if (item.kind === 'pickup-id') {
       onPickupId();
-      return;
+      return false;
     }
 
     if (item.kind === 'mixer') {
       if (heldRef.current) {
         flashNotice(t.game.hud.finishDrinkFirst);
-        return;
+        return false;
       }
       setMixerOpen(true);
-      return;
+      return true;
     }
 
     if (item.kind === 'action') {
       if (isDrinkCode(item.targetCode) && item.action) {
         if (heldRef.current) {
           flashNotice(t.game.hud.finishDrinkFirst);
-          return;
+          return false;
         }
         handleGrabDrink(item.action);
-        return;
+        return false;
       }
       if (item.targetCode === 'street-food') playHandAnim('eat');
       else if (item.targetCode === 'socialize') playHandAnim('chat');
       else if (item.targetCode === 'dance') playHandAnim('dance');
       onAction(item.targetCode);
-    } else if (item.kind === 'zone') {
-      onMoveZone(item.targetCode as GameZone);
-    } else if (item.kind === 'club') {
-      setBusOpen(true);
+      return false;
     }
+
+    if (item.kind === 'zone') {
+      onMoveZone(item.targetCode as GameZone);
+      return false;
+    }
+
+    if (item.kind === 'club') {
+      setBusOpen(true);
+      return true;
+    }
+
+    return false;
   }, [
     anyModalOpen,
     flashNotice,
@@ -260,37 +287,63 @@ export function SceneView({
     t.game.hud.finishDrinkFirst,
   ]);
 
-  // [P] toggles phone; [E] interacts; Left click sips if holding a drink (else interacts)
+  // [P] toggles phone; [E] interacts; Left click on 3D canvas locks mouse & interacts/sips seamlessly
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !busOpen) {
+      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !busOpen && !activeNpc) {
         e.preventDefault();
         setPhoneOpen((prev) => !prev);
         return;
       }
-      if (e.code === 'KeyE' && locked) {
+      if (e.code === 'KeyE' && !run.pendingEvent && !anyModalOpen) {
         e.preventDefault();
         triggerFocused();
       }
     };
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.button === 0 && locked) {
-        if (heldRef.current) {
-          takeSip();
-        } else {
-          triggerFocused();
+      if (e.button !== 0 || run.pendingEvent || anyModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a, .modal-backdrop, .fps-quick-menu')) return;
+
+      const wasLocked = document.pointerLockElement === stageRef.current;
+
+      if (heldRef.current) {
+        if (!wasLocked) {
+          stageRef.current?.requestPointerLock?.();
         }
+        takeSip();
+        return;
+      }
+
+      const openedModal = triggerFocused();
+      if (!openedModal && !wasLocked) {
+        stageRef.current?.requestPointerLock?.();
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('mousedown', handleMouseDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [busOpen, locked, mixerOpen, run.pendingEvent, takeSip, triggerFocused]);
+  }, [activeNpc, anyModalOpen, busOpen, mixerOpen, run.pendingEvent, takeSip, triggerFocused]);
 
-  // Add slight live dizziness preview while sipping a drink before the final sip commits
+  const handleNpcTopicSelect = useCallback(
+    async (npcId: string, topic: NpcTopic): Promise<NpcDialogueView | null> => {
+      const dialogue = await onTalkToNpc(npcId, topic);
+      if (dialogue) {
+        if (dialogue.fightTriggered) {
+          playHandAnim('fight');
+        } else {
+          playHandAnim('chat');
+        }
+      }
+      return dialogue;
+    },
+    [onTalkToNpc, playHandAnim],
+  );
+
   const sipPreviewBonus = heldDrink
     ? Math.round(
         ((heldDrink.totalSips - heldDrink.sipsLeft) / heldDrink.totalSips) *
@@ -308,18 +361,18 @@ export function SceneView({
         <SceneCanvas
           zone={run.zone}
           alcohol={effectiveAlcohol}
-          friends={run.stats.friends}
-          locked={locked}
+          inBed={inBed}
           frozen={Boolean(run.pendingEvent) || anyModalOpen}
+          zoneNpcs={run.zoneNpcs ?? []}
           interactables={interactables}
           focusedId={focused?.id ?? null}
           heldDrink={heldDrink}
           handAnimation={handAnim}
+          onLeaveBed={() => setInBed(false)}
           onFocusChange={setFocused}
         />
       </div>
 
-      {/* Double-vision chromatic shimmer when dizzy */}
       {isDizzy && (
         <div
           className="fps-dizzy-overlay"
@@ -335,14 +388,13 @@ export function SceneView({
         run={run}
         focused={focused}
         heldDrink={heldDrink}
-        locked={locked}
+        inBed={inBed}
         modalOpen={anyModalOpen}
         busy={busy}
-        hasStarted={hasStarted}
         error={error}
         localNotice={localNotice}
-        onRequestLock={requestLock}
         onOpenPhone={() => setPhoneOpen(true)}
+        onLeaveBed={() => setInBed(false)}
       />
 
       {phoneOpen && (
@@ -351,10 +403,16 @@ export function SceneView({
           busy={busy}
           onChoosePlan={onChoosePlan}
           onBuyTicket={onBuyTicket}
-          onClose={() => {
-            setPhoneOpen(false);
-            window.setTimeout(() => stageRef.current?.requestPointerLock?.(), 60);
-          }}
+          onClose={() => setPhoneOpen(false)}
+        />
+      )}
+
+      {activeNpc && (
+        <NpcChatModal
+          npc={activeNpc}
+          busy={busy}
+          onSelectTopic={handleNpcTopicSelect}
+          onClose={() => setActiveNpcId(null)}
         />
       )}
 
@@ -373,10 +431,7 @@ export function SceneView({
         <DrinkMixerModal
           drinks={availableDrinks}
           onConfirm={handleGrabDrink}
-          onClose={() => {
-            setMixerOpen(false);
-            window.setTimeout(() => stageRef.current?.requestPointerLock?.(), 60);
-          }}
+          onClose={() => setMixerOpen(false)}
         />
       )}
     </div>

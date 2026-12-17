@@ -1,4 +1,5 @@
-import type { GameZone, RunActionView, RunView } from '@/types/api';
+import type { GameZone, RunActionView, RunView, ZoneNpcView } from '@/types/api';
+import { ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
 export type Vec3 = [number, number, number];
 
@@ -17,7 +18,7 @@ export type InteractableVisual =
   | 'water'
   | 'food'
   | 'dance'
-  | 'chat'
+  | 'npc-ring'
   | 'restroom'
   | 'air';
 
@@ -31,7 +32,7 @@ export interface ZoneBounds {
 }
 
 export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
-  bedroom: { minX: -3.2, maxX: 3.2, minZ: -2.9, maxZ: 2.9, spawn: [-0.2, 0, -1.2], spawnYaw: -0.3 },
+  bedroom: { minX: -3.2, maxX: 3.2, minZ: -2.9, maxZ: 2.9, spawn: [0.1, 0, 1.8], spawnYaw: 0 },
   living_room: { minX: -4.0, maxX: 4.0, minZ: -3.5, maxZ: 3.5, spawn: [0, 0, 2.5] },
   kitchen: { minX: -3.6, maxX: 3.6, minZ: -3.3, maxZ: 3.3, spawn: [0, 0, 2.3] },
   pregame_restroom: { minX: -2.6, maxX: 2.6, minZ: -2.6, maxZ: 2.6, spawn: [0, 0, 1.7] },
@@ -43,10 +44,7 @@ export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
   food_stand: { minX: -4.0, maxX: 4.0, minZ: -3.3, maxZ: 3.4, spawn: [0, 0, 2.3] },
 };
 
-/**
- * Solid furniture/structure AABBs per room so the player cannot walk through objects.
- */
-export const ZONE_OBSTACLES: Record<GameZone, Aabb[]> = {
+const FURNITURE_OBSTACLES: Record<GameZone, Aabb[]> = {
   bedroom: [
     // Bed
     { minX: -2.95, maxX: -0.85, minZ: -3.25, maxZ: -0.75 },
@@ -130,9 +128,36 @@ export const ZONE_OBSTACLES: Record<GameZone, Aabb[]> = {
   ],
 };
 
+const NPC_HALF_EXTENT = 0.36;
+
+/**
+ * Returns all solid furniture + NPC body collision boxes for a room.
+ */
+export function getZoneObstacles(zone: GameZone, skipBed = false): Aabb[] {
+  const base = FURNITURE_OBSTACLES[zone] ?? [];
+  const filteredBase = skipBed && zone === 'bedroom' ? base.slice(1) : base;
+  const npcs = ZONE_NPC_PLACEMENTS[zone] ?? [];
+  const npcBoxes: Aabb[] = npcs.map((npc) => ({
+    minX: npc.pos[0] - NPC_HALF_EXTENT,
+    maxX: npc.pos[0] + NPC_HALF_EXTENT,
+    minZ: npc.pos[2] - NPC_HALF_EXTENT,
+    maxZ: npc.pos[2] + NPC_HALF_EXTENT,
+  }));
+  return [...filteredBase, ...npcBoxes];
+}
+
+export type InteractableKind =
+  | 'action'
+  | 'zone'
+  | 'club'
+  | 'mixer'
+  | 'pickup-id'
+  | 'npc'
+  | 'open-phone';
+
 interface SpotTemplate {
   id: string;
-  kind: 'action' | 'zone' | 'club' | 'mixer' | 'pickup-id';
+  kind: InteractableKind;
   targetCode: string;
   position: Vec3;
   rotationY?: number;
@@ -144,18 +169,20 @@ interface SpotTemplate {
 
 const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
   bedroom: [
-    { id: 'br-id', kind: 'pickup-id', targetCode: 'dni', position: [-0.2, 0.66, -2.55], visual: 'id-card', color: '#38e8ff', reach: 2.7 },
-    { id: 'br-to-living', kind: 'zone', targetCode: 'living_room', position: [0, 0, 3.22], rotationY: Math.PI, visual: 'door', color: '#9b5de5', reach: 3.0 },
+    {
+      id: 'br-id',
+      kind: 'pickup-id',
+      targetCode: 'dni',
+      position: [-0.2, 0.66, -2.55],
+      visual: 'id-card',
+      color: '#38e8ff',
+      reach: 2.9,
+    },
   ],
   living_room: [
-    // Coffee table: fernet + coca drink mixer!
     { id: 'lr-mixer', kind: 'mixer', targetCode: 'mixer', position: [0.22, 0.56, -0.85], visual: 'mixer', color: '#ffd166', reach: 2.7 },
-    // Pizza on coffee table
     { id: 'lr-food', kind: 'action', targetCode: 'street-food', position: [-0.82, 0.56, -0.85], visual: 'food', color: '#f4a261', reach: 2.7 },
-    // Dance & chat
     { id: 'lr-dance', kind: 'action', targetCode: 'dance', position: [1.9, 0.05, -0.2], visual: 'dance', color: '#ff3e7f', reach: 3.0 },
-    { id: 'lr-chat', kind: 'action', targetCode: 'socialize', position: [-2.1, 1.35, -0.8], visual: 'chat', color: '#35e08a', reach: 3.0, npcName: 'Santi' },
-    // Doors
     { id: 'lr-to-bedroom', kind: 'zone', targetCode: 'bedroom', position: [4.32, 0, -1.7], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 1.1], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'lr-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [-4.32, 0, -1.7], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
@@ -163,13 +190,9 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'lr-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.2 },
   ],
   kitchen: [
-    // Drink mixing station on counter (bottles of fernet, vodka, wine, coca)
     { id: 'k-mixer', kind: 'mixer', targetCode: 'mixer', position: [-0.6, 1.06, -2.85], visual: 'mixer', color: '#ffd166', reach: 2.8 },
-    // Water tap
     { id: 'k-water', kind: 'action', targetCode: 'water', position: [1.0, 1.06, -2.85], visual: 'water', color: '#38e8ff', reach: 2.8 },
-    // Food on island
     { id: 'k-food', kind: 'action', targetCode: 'street-food', position: [0.1, 1.0, -0.8], visual: 'food', color: '#f4a261', reach: 2.8 },
-    // Doors
     { id: 'k-to-living', kind: 'zone', targetCode: 'living_room', position: [3.92, 0, 1.0], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'k-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [-3.92, 0, 1.0], rotationY: Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
     { id: 'k-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [0, 0, 3.62], rotationY: Math.PI, visual: 'door', color: '#8ecae6', reach: 3.0 },
@@ -181,32 +204,20 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
   ],
   pregame_patio: [
     { id: 'pp-air', kind: 'action', targetCode: 'fresh-air', position: [-2.2, 0.9, -2.5], visual: 'air', color: '#6fffe9', reach: 3.0 },
-    { id: 'pp-chat', kind: 'action', targetCode: 'socialize', position: [1.6, 0.9, -1.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
     { id: 'pp-to-living', kind: 'zone', targetCode: 'living_room', position: [-4.42, 0, 0.6], rotationY: Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'pp-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [4.42, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'pp-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.1 },
   ],
   dance_floor: [
-    // Center dance spot
     { id: 'df-dance', kind: 'action', targetCode: 'dance', position: [0, 0.05, -2.2], visual: 'dance', color: '#38e8ff', reach: 3.6 },
-    // Multiple named clickable NPCs across the giant crowd!
-    { id: 'df-chat-1', kind: 'action', targetCode: 'socialize', position: [-3.4, 1.35, -2.8], visual: 'chat', color: '#35e08a', reach: 2.8, npcName: 'Santi' },
-    { id: 'df-chat-2', kind: 'action', targetCode: 'socialize', position: [3.6, 1.35, -2.2], visual: 'chat', color: '#ff3e7f', reach: 2.8, npcName: 'Mica' },
-    { id: 'df-chat-3', kind: 'action', targetCode: 'socialize', position: [-2.8, 1.35, 1.3], visual: 'chat', color: '#ffd166', reach: 2.8, npcName: 'Tomi' },
-    { id: 'df-chat-4', kind: 'action', targetCode: 'socialize', position: [3.2, 1.35, 1.6], visual: 'chat', color: '#9b5de5', reach: 2.8, npcName: 'Valen' },
-    { id: 'df-chat-5', kind: 'action', targetCode: 'socialize', position: [-2.6, 1.35, -4.9], visual: 'chat', color: '#ec4899', reach: 2.8, npcName: 'Cami' },
-    { id: 'df-chat-6', kind: 'action', targetCode: 'socialize', position: [2.2, 1.35, -5.0], visual: 'chat', color: '#38bdf8', reach: 2.8, npcName: 'Lucho' },
-    // Doors around the giant club
     { id: 'df-to-bar', kind: 'zone', targetCode: 'bar', position: [-10.8, 0, 5.8], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.6 },
     { id: 'df-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-10.8, 0, -7.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.6 },
     { id: 'df-to-patio', kind: 'zone', targetCode: 'club_patio', position: [10.8, 0, 6.2], rotationY: -Math.PI / 2, visual: 'door', color: '#6fffe9', reach: 3.6 },
     { id: 'df-to-food', kind: 'zone', targetCode: 'food_stand', position: [0, 0, 10.8], rotationY: Math.PI, visual: 'door', color: '#ff9f1c', reach: 3.6 },
   ],
   bar: [
-    // Main club drink mixer bar
     { id: 'b-mixer', kind: 'mixer', targetCode: 'mixer', position: [-0.8, 1.2, -1.65], visual: 'mixer', color: '#ffd166', reach: 3.0 },
     { id: 'b-water', kind: 'action', targetCode: 'water', position: [1.4, 1.2, -1.65], visual: 'water', color: '#38e8ff', reach: 3.0 },
-    { id: 'b-chat', kind: 'action', targetCode: 'socialize', position: [2.8, 1.0, 0.2], visual: 'chat', color: '#35e08a', reach: 3.0 },
     { id: 'b-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [4.42, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'b-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-4.42, 0, 0.9], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
     { id: 'b-to-food', kind: 'zone', targetCode: 'food_stand', position: [0, 0, 3.72], rotationY: Math.PI, visual: 'door', color: '#ff9f1c', reach: 3.0 },
@@ -218,7 +229,6 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
   ],
   club_patio: [
     { id: 'cp-air', kind: 'action', targetCode: 'fresh-air', position: [-1.8, 0.9, -2.1], visual: 'air', color: '#6fffe9', reach: 3.0 },
-    { id: 'cp-chat', kind: 'action', targetCode: 'socialize', position: [1.6, 0.9, -1.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
     { id: 'cp-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [-4.62, 0, -1.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.1 },
     { id: 'cp-to-food', kind: 'zone', targetCode: 'food_stand', position: [4.62, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#ff9f1c', reach: 3.0 },
     { id: 'cp-to-bar', kind: 'zone', targetCode: 'bar', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'door', color: '#ffbe0b', reach: 3.0 },
@@ -237,6 +247,7 @@ export interface ResolvedInteractable extends SpotTemplate {
   subtitle?: string;
   disabled: boolean;
   action?: RunActionView;
+  npc?: ZoneNpcView;
 }
 
 export function resolveZoneInteractables(
@@ -245,6 +256,11 @@ export function resolveZoneInteractables(
     goToClub: string;
     goToPrefix: string;
     talkToPrefix: string;
+    affinityLabel: string;
+    friendBadge: string;
+    hostileBadge: string;
+    planFirstDoorTitle: string;
+    planFirstDoorSub: string;
     pickupIdLabel: string;
     mixerLabel: string;
     mixerSub: string;
@@ -276,10 +292,9 @@ export function resolveZoneInteractables(
       const action = run.availableActions.find((a) => a.code === spot.targetCode);
       if (!action) continue;
       const costText = action.cost > 0 ? `$${action.cost}` : labels.free;
-      const label = spot.npcName ? `${labels.talkToPrefix} ${spot.npcName}` : action.name;
       resolved.push({
         ...spot,
-        label,
+        label: action.name,
         subtitle: `${costText} · ${action.minutes} ${labels.minutes}`,
         disabled: !action.canAfford,
         action,
@@ -301,6 +316,90 @@ export function resolveZoneInteractables(
         disabled: false,
       });
     }
+  }
+
+  // Dynamic bedroom door: locked until plan chosen -> living room (pregame) OR direct to club!
+  if (run.zone === 'bedroom') {
+    if (run.plan === 'pending') {
+      resolved.push({
+        id: 'br-door-locked',
+        kind: 'open-phone',
+        targetCode: 'phone',
+        position: [0, 0, 3.22],
+        rotationY: Math.PI,
+        visual: 'door',
+        color: '#64748b',
+        reach: 3.1,
+        label: labels.planFirstDoorTitle,
+        subtitle: labels.planFirstDoorSub,
+        disabled: false,
+      });
+    } else if (run.plan === 'pregame_friends' || run.plan === 'friends') {
+      const livingZone = run.availableZones.find((z) => z.code === 'living_room');
+      if (livingZone) {
+        resolved.push({
+          id: 'br-to-living',
+          kind: 'zone',
+          targetCode: 'living_room',
+          position: [0, 0, 3.22],
+          rotationY: Math.PI,
+          visual: 'door',
+          color: '#9b5de5',
+          reach: 3.1,
+          label: `${labels.goToPrefix} ${livingZone.label}`,
+          disabled: false,
+        });
+      }
+    } else {
+      resolved.push({
+        id: 'br-to-club-direct',
+        kind: 'club',
+        targetCode: 'club',
+        position: [0, 0, 3.22],
+        rotationY: Math.PI,
+        visual: 'club-door',
+        color: '#ff006e',
+        reach: 3.2,
+        label: labels.goToClub,
+        subtitle: run.hasId && run.hasTicket ? '🚌' : '⚠️ DNI + QR',
+        disabled: false,
+      });
+    }
+  }
+
+  // Every named NPC in the current room is clickable for individual conversation
+  const npcPlacements = ZONE_NPC_PLACEMENTS[run.zone] ?? [];
+  const npcMap = new Map((run.zoneNpcs ?? []).map((n) => [n.id, n]));
+  for (const placement of npcPlacements) {
+    const npcState = npcMap.get(placement.id) ?? {
+      id: placement.id,
+      name: placement.name,
+      bio: '',
+      greeting: '',
+      affinity: 50,
+      befriended: false,
+      hostile: false,
+      talkedTopics: [],
+    };
+    const statusExtra = npcState.befriended
+      ? ` · ★ ${labels.friendBadge}`
+      : npcState.hostile
+        ? ` · ⚠️ ${labels.hostileBadge}`
+        : '';
+    resolved.push({
+      id: `npc-${placement.id}`,
+      kind: 'npc',
+      targetCode: placement.id,
+      position: [placement.pos[0], 0, placement.pos[2]],
+      visual: 'npc-ring',
+      color: placement.color,
+      reach: placement.reach ?? 2.85,
+      npcName: placement.name,
+      label: `${labels.talkToPrefix} ${placement.name}`,
+      subtitle: `${labels.affinityLabel}: ${npcState.affinity}%${statusExtra}`,
+      disabled: false,
+      npc: npcState,
+    });
   }
 
   return resolved;

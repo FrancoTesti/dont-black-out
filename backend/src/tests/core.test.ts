@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { evaluateNpcTopicExchange, getNpcProfile } from '../services/npc-catalog';
 import { HttpError } from '../shared/http-error';
 import { isLocale, resolveLocalizedText } from '../types/i18n';
 
@@ -26,5 +27,21 @@ describe('HttpError', () => {
     expect(err.statusCode).toBe(404);
     expect(err.message).toBe('Not found');
     expect(err.details).toEqual({ id: 1 });
+  });
+});
+
+describe('NPC topic conversations & affinity', () => {
+  it('boosts affinity on favorite topics and penalizes repeats or rude comments', () => {
+    const santi = getNpcProfile('santi')!;
+    expect(santi.name).toBe('Santi');
+
+    const fav = evaluateNpcTopicExchange(santi, 'football', false, 0);
+    expect(fav.affinityDelta).toBeGreaterThan(15);
+
+    const repeated = evaluateNpcTopicExchange(santi, 'football', true, 0);
+    expect(repeated.affinityDelta).toBeLessThan(0);
+
+    const rude = evaluateNpcTopicExchange(santi, 'rude', false, 0);
+    expect(rude.affinityDelta).toBeLessThanOrEqual(-25);
   });
 });

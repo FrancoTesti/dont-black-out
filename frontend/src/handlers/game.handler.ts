@@ -10,9 +10,18 @@ import {
   performAction,
   pickupId,
   resolveEventChoice,
+  talkToNpc,
   type ActionOptions,
 } from '@/services/game.service';
-import type { BusChoice, GameZone, RunSummary, RunView } from '@/types/api';
+import type {
+  BusChoice,
+  GameZone,
+  NpcDialogueView,
+  NpcTopic,
+  RunSummary,
+  RunView,
+  SelectableNightPlan,
+} from '@/types/api';
 
 const GUEST_TOKEN_PREFIX = 'dbo.guestToken.';
 
@@ -51,11 +60,20 @@ export async function handleMoveZone(
 
 export async function handleChoosePlan(
   runId: number,
-  plan: 'friends' | 'solo',
+  plan: SelectableNightPlan,
   locale: Locale,
 ): Promise<RunView> {
   const { run } = await choosePlan(runId, plan, locale, readGuestToken(runId));
   return run;
+}
+
+export async function handleTalkToNpc(
+  runId: number,
+  npcId: string,
+  topic: NpcTopic,
+  locale: Locale,
+): Promise<{ run: RunView; dialogue: NpcDialogueView }> {
+  return talkToNpc(runId, npcId, topic, locale, readGuestToken(runId));
 }
 
 export async function handlePickupId(runId: number, locale: Locale): Promise<RunView> {

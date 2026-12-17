@@ -1,0 +1,233 @@
+:root {
+  --bg: #0b0a12;
+  --surface: #151324;
+  --surface-border: #2c2748;
+  --ink: #f4f1ff;
+  --muted: #b5aecf;
+  --accent: #ff3e7f;
+  --accent-alt: #38e8ff;
+  --ok: #35e08a;
+  --warn: #f5b942;
+  --off: #ff5c70;
+  color-scheme: dark;
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 18% 15%, rgba(255, 62, 127, 0.2), transparent 40%),
+    radial-gradient(circle at 82% 20%, rgba(56, 232, 255, 0.16), transparent 38%), var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.home-shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3.5rem;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 3rem;
+}
+
+.brand-mark {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.status-online .status-dot {
+  background: var(--ok);
+}
+
+.status-offline .status-dot {
+  background: var(--off);
+}
+
+.lang-switcher {
+  display: inline-flex;
+  background: var(--surface);
+  border: 2px solid var(--surface-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.lang-btn {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+}
+
+.lang-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.hero-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-alt);
+  border: 1px solid rgba(56, 232, 255, 0.4);
+  background: rgba(56, 232, 255, 0.08);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 1.25rem;
+}
+
+.hero-title {
+  font-size: clamp(2.8rem, 8vw, 5rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-shadow: 4px 4px 0 var(--accent);
+  margin-bottom: 0.75rem;
+}
+
+.hero-tagline {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-alt);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+}
+
+.hero-headline {
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.hero-description {
+  max-width: 620px;
+  color: var(--muted);
+  margin-bottom: 2rem;
+}
+
+.hero-cta {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+
+.btn {
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 0.85rem 1.5rem;
+  border: 2px solid #000;
+  box-shadow: 4px 4px 0 #000;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--surface-border);
+}
+
+.hero-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 3rem;
+}
+
+.pillars {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  text-align: left;
+}
+
+.pillar-card {
+  background: var(--surface);
+  border: 2px solid var(--surface-border);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+
+.pillar-card h3 {
+  font-size: 1rem;
+  margin-bottom: 0.4rem;
+  color: var(--accent-alt);
+}
+
+.pillar-card p {
+  font-size: 0.9rem;
+  color: var(--muted);
+}

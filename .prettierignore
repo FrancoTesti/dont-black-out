@@ -1,0 +1,5 @@
+dist
+coverage
+frontend/dist
+package-lock.json
+frontend/package-lock.json

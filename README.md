@@ -1,31 +1,74 @@
 # Don't Black Out
 
-> **Status:** Early Development / Work in Progress 🚧
+> **Status:** Playable MVP (Work in Progress) 🚧
 
-A browser-based, turn-based **POV sandbox simulator** with a _Telltale-inspired_ visual style and responsible-drinking theme.
+A browser-based, turn-based **3D POV sandbox simulator** with a _Telltale-inspired_ cel-shaded visual style and a responsible-drinking theme.
 
-Start the night at **10:00 PM** at the pre-game, decide when to head to the club, move freely between rooms, manage your stats (**Alcohol, Hype, Bladder, Energy, Cash**), build a **group of friends** who have your back, and make it to **6:00 AM** without blacking out.
+Start the night at **10:00 PM** at the pre-game, decide when to head to the club, move freely between 9 3D rooms, manage your stats (**Alcohol, Hype, Bladder, Energy, Cash**), build a **group of friends** who have your back, and make it to **6:00 AM** without blacking out.
 
 ---
 
-## Features (MVP Roadmap)
+## Features
 
 - **Free-roam turn-based sandbox:** Move freely between Pre-game and Club zones; every action advances the clock.
-- **Dynamic POV visuals:** Stylized comic-inspired scenes with real-time visual effects driven by your alcohol level.
-- **Friends as a real mechanic:** Friends boost your Hype and step in to de-escalate conflicts when you've had too much.
-- **Multiple endings & replayability:** 4 starting archetypes, random events, and 9 unlockable endings.
-- **Guest mode + accounts:** Play instantly as a guest, or sign up (JWT) to track unlocked endings and leaderboard scores.
-- **Global choice stats:** End-of-night summary comparing your decisions with other players.
+- **3D POV cel-shaded scenes:** Real-time **React Three Fiber / Three.js** rooms with comic ink outlines, animated lighting (disco ball, equalizer bars, TV glow), mouse-driven POV look-around, and alcohol-driven camera sway, tilt, FOV shift, blur, and saturation effects.
+- **Friends as a real mechanic:** Friends appear inside the 3D scenes, boost your Hype (`+5%` each, up to `+50%`), and step in to de-escalate conflicts when you've had too much.
+- **Multiple endings & replayability:** 4 starting archetypes, random events, and 9 unlockable endings (4 victories, 5 defeats).
+- **Guest mode + accounts:** Play instantly as a guest (with hashed `X-Guest-Token`), or sign up with JWT authentication to track unlocked endings and leaderboard scores.
+- **Global choice stats:** End-of-night summary comparing your decisions against other players.
 - **Bilingual UI (ES / EN):** Built-in Spanish and English language switcher (`frontend/src/i18n/`) with localized JSONB fields in PostgreSQL.
 
 ---
 
 ## Tech Stack
 
-- **Backend:** Node.js, Express 5, TypeScript, MikroORM 6, PostgreSQL, Zod, JWT
-- **Frontend:** React 19, Vite 8, TypeScript, React Router
-- **Testing & CI:** Vitest, Testing Library, Oxlint, Prettier, GitHub Actions
-- **Deployment:** Render
+### Frontend & 3D Graphics
+
+| Technology | Version | Purpose |
+| :--- | :--- | :--- |
+| **React** | 19 | Component-based UI and state management |
+| **TypeScript** | 5.9 | Static typing across UI, handlers, services, and 3D scenes |
+| **Vite** | 8 | Fast dev server, HMR, and production bundler |
+| **React Router** | 7 | Client-side routing (`/`, `/play`, `/play/:id`, `/auth`, `/endings`, `/leaderboard`) |
+| **Three.js** | 0.187 | WebGL 3D engine (cel-shading toon materials, `EdgesGeometry` comic outlines, lighting, fog) |
+| **React Three Fiber** | 9 | Declarative React renderer for Three.js (isolated inside `SceneView`) |
+| **Zod** | 4 | Client-side form validation |
+| **Custom CSS** | — | Dark/neon comic styling, halftone overlay, and alcohol filter transitions |
+
+### Backend & Database
+
+| Technology | Version | Purpose |
+| :--- | :--- | :--- |
+| **Node.js** | 24 | JavaScript runtime |
+| **Express** | 5 | HTTP API server, routing, CORS, and middleware |
+| **TypeScript** | 5.9 | Static typing across entities, schemas, controllers, and services |
+| **MikroORM** | 6.6 | ORM, entity mapping, schema updates, and transactional `PESSIMISTIC_WRITE` locks |
+| **PostgreSQL** | 17 | Relational database with `JSONB` columns for bilingual (`es`/`en`) game content |
+| **pg** | 8 | PostgreSQL driver for Node.js |
+| **Zod** | 4 | Strict (`.strict()`) request payload validation in controllers |
+| **dotenv** | 17 | Environment variable loading |
+
+### Security & Auth
+
+- **Password hashing:** Node.js `crypto.scrypt` with 16-byte random salt and `timingSafeEqual`
+- **JWT (`jsonwebtoken` 9):** HS256 tokens with HMAC-SHA256 password-version (`pwv`) fingerprint
+- **Cookies:** `HttpOnly`, `SameSite=Lax`, `Secure` (in production) session cookie (`dbo_session`)
+- **Guest runs:** SHA-256 hashed `X-Guest-Token` with constant-time verification and strict anti-IDOR ownership checks
+- **Hardening:** In-memory token revocation list, IP rate limiting, `64kb` JSON body limit, `X-Powered-By` disabled, and security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`)
+- **Server-authoritative engine:** All stat calculations, event triggers, and ending evaluations run strictly on the backend
+
+### Testing, Quality & Infrastructure
+
+| Technology | Version | Purpose |
+| :--- | :--- | :--- |
+| **Vitest** | 4 | Unit tests (backend rules/security and frontend components) |
+| **Testing Library** | 16 | React component tests with `jsdom` and `jest-dom` |
+| **Oxlint** | 1.71 | Fast frontend linter |
+| **Prettier** | 3.10 | Code formatting |
+| **Docker Compose** | — | Local PostgreSQL 17 container (mapped to host port `5433:5432`) |
+| **GitHub Actions** | — | Continuous integration workflow (`.github/workflows/ci.yml`) |
+| **nodemon / ts-node** | — | Hot-reload TypeScript backend development |
+| **Render** | — | Planned deployment target |
 
 ---
 
@@ -34,8 +77,10 @@ Start the night at **10:00 PM** at the pre-game, decide when to head to the club
 ```text
 dont-black-out/
 ├── backend/    # Node.js + Express + TypeScript + MikroORM + PostgreSQL
-├── frontend/   # React + Vite + TypeScript
-├── e2e/        # Playwright end-to-end tests
+│   └── src/    # entities, schemas, routes, controllers, services, security, scripts, tests
+├── frontend/   # React + Vite + TypeScript + React Three Fiber (Three.js)
+│   └── src/    # pages, handlers, services, context, i18n, components (incl. game/scene/)
+├── e2e/        # End-to-end tests (planned: Playwright)
 └── docs/       # Game design documentation
 ```
 

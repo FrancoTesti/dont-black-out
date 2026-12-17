@@ -5,13 +5,16 @@ import path from 'node:path';
 import express, { Express } from 'express';
 import { EntityManager, MikroORM, RequestContext } from '@mikro-orm/postgresql';
 import { AuthController } from './controllers/auth.controller';
+import { GameController } from './controllers/game.controller';
 import config from './mikro-orm.config';
 import { createAuthRouter } from './routes/auth.routes';
 import { createCatalogRouter } from './routes/catalog.routes';
+import { createGameRouter } from './routes/game.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { createRevocationList, optionalAuth, requireAuth } from './security/auth';
 import { securityHeaders } from './security/headers';
 import { AuthService } from './services/auth.service';
+import { GameService } from './services/game.service';
 import { errorHandler } from './shared/error-handler';
 import { HttpError } from './shared/http-error';
 
@@ -75,8 +78,11 @@ export function createApp(orm?: MikroORM): Express {
     const optionalAuthMiddleware = optionalAuth(loadAccount, revocations);
 
     const authController = new AuthController(authService, revocations);
+    const gameService = new GameService(getEm);
+    const gameController = new GameController(gameService);
     app.use('/api/auth', createAuthRouter(authController, requireAuthMiddleware));
     app.use('/api', createCatalogRouter(getEm, optionalAuthMiddleware));
+    app.use('/api', createGameRouter(gameController, optionalAuthMiddleware));
   }
 
   app.use('/api', (_req, _res, next) => {

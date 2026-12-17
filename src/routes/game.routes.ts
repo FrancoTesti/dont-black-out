@@ -1,0 +1,22 @@
+import { Router, type RequestHandler } from 'express';
+import type { GameController } from '../controllers/game.controller';
+import { createRateLimiter } from '../security/auth';
+
+export function createGameRouter(
+  controller: GameController,
+  optionalAuthMiddleware: RequestHandler,
+): Router {
+  const router = Router();
+  const createRunLimiter = createRateLimiter(15 * 60 * 1000, 60);
+
+  router.post('/runs', createRunLimiter, optionalAuthMiddleware, controller.createRun);
+  router.get('/runs/:id', optionalAuthMiddleware, controller.getRun);
+  router.post('/runs/:id/move', optionalAuthMiddleware, controller.move);
+  router.post('/runs/:id/go-to-club', optionalAuthMiddleware, controller.goToClub);
+  router.post('/runs/:id/action', optionalAuthMiddleware, controller.performAction);
+  router.post('/runs/:id/event-choice', optionalAuthMiddleware, controller.resolveEventChoice);
+  router.get('/runs/:id/summary', optionalAuthMiddleware, controller.getSummary);
+  router.get('/leaderboard', controller.getLeaderboard);
+
+  return router;
+}

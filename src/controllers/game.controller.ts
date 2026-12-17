@@ -1,0 +1,123 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+  actionSchema,
+  createRunSchema,
+  eventChoiceSchema,
+  moveSchema,
+  runIdParamSchema,
+} from '../schemas/game.schema';
+import type { CallerContext, GameService } from '../services/game.service';
+import { resolveRequestLocale } from '../shared/locale';
+
+function readCaller(req: Request): CallerContext {
+  const rawGuest = req.headers['x-guest-token'];
+  const guestToken = typeof rawGuest === 'string' && rawGuest.trim() ? rawGuest.trim() : undefined;
+  return {
+    userId: req.identity?.userId,
+    guestToken,
+  };
+}
+
+export class GameController {
+  constructor(private readonly gameService: GameService) {}
+
+  createRun = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { archetypeCode } = createRunSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const result = await this.gameService.createRun(archetypeCode, readCaller(req), locale);
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getRun = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.getRun(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  move = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { zone } = moveSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.move(runId, zone, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  goToClub = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.goToClub(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  performAction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { consumableCode } = actionSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.performAction(
+        runId,
+        consumableCode,
+        readCaller(req),
+        locale,
+      );
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  resolveEventChoice = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { choiceCode } = eventChoiceSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.resolveEventChoice(
+        runId,
+        choiceCode,
+        readCaller(req),
+        locale,
+      );
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getSummary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const summary = await this.gameService.getSummary(runId, readCaller(req), locale);
+      res.json(summary);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getLeaderboard = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const locale = resolveRequestLocale(req);
+      const entries = await this.gameService.getLeaderboard(locale);
+      res.json({ leaderboard: entries });
+    } catch (err) {
+      next(err);
+    }
+  };
+}

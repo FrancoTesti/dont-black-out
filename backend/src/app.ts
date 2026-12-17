@@ -89,7 +89,7 @@ export function createApp(orm?: MikroORM): Express {
     next(new HttpError(404, 'Endpoint not found'));
   });
 
-  const frontendDist = path.resolve(__dirname, '../frontend/dist');
+  const frontendDist = path.resolve(__dirname, '../../frontend/dist');
   if (existsSync(frontendDist)) {
     app.use(express.static(frontendDist));
     app.get('{*splat}', (_req, res) => {

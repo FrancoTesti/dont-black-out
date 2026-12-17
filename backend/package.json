@@ -1,0 +1,43 @@
+{
+  "name": "dont-black-out-backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon --exec ts-node src/app.ts",
+    "start": "node dist/app.js",
+    "build": "tsc",
+    "test": "vitest run src/tests",
+    "test:coverage": "vitest run src/tests --coverage",
+    "schema:create": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:create --run",
+    "schema:update": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:update --run",
+    "seed": "ts-node src/scripts/seed.ts",
+    "format": "prettier --write . --config ../.prettierrc",
+    "format:check": "prettier --check . --config ../.prettierrc"
+  },
+  "dependencies": {
+    "@mikro-orm/core": "^6.6.16",
+    "@mikro-orm/postgresql": "^6.6.16",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@mikro-orm/cli": "^6.6.16",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.10.0",
+    "@types/pg": "^8.20.0",
+    "@vitest/coverage-v8": "^4.1.11",
+    "nodemon": "^3.1.14",
+    "prettier": "^3.10.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  },
+  "mikro-orm": {
+    "useTsNode": true
+  }
+}

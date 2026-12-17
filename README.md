@@ -29,41 +29,58 @@ Start the night at **10:00 PM** at the pre-game, decide when to head to the club
 
 ---
 
+## Repository Structure
+
+```text
+dont-black-out/
+├── backend/    # Node.js + Express + TypeScript + MikroORM + PostgreSQL
+├── frontend/   # React + Vite + TypeScript
+├── e2e/        # Playwright end-to-end tests
+└── docs/       # Game design documentation
+```
+
+---
+
 ## Running Locally
 
 ### 1. Environment & Database
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env
 docker compose up -d
 ```
 
 ### 2. Install Dependencies
 
 ```bash
-npm install
-npm --prefix frontend install
+npm run install:all
 ```
 
-### 3. Start Backend & Frontend
+### 3. Create Schema & Seed Data
+
+```bash
+npm run schema:update
+npm run seed
+```
+
+### 4. Start Backend & Frontend
 
 Run in two terminals:
 
 ```bash
 # Terminal 1 — Backend (http://localhost:3000)
-npm run dev
+npm run dev:backend
 
 # Terminal 2 — Frontend (http://localhost:5173)
 npm run dev:frontend
 ```
 
-### 4. Tests & Build
+### 5. Tests & Build
 
 ```bash
 npm test
-npm --prefix frontend test
+npm run lint:frontend
 npm run build
-npm --prefix frontend run build
 ```
 
 ---

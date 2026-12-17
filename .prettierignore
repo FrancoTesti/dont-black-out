@@ -1,5 +1,6 @@
-dist
-coverage
+**/node_modules
+backend/dist
+backend/package-lock.json
 frontend/dist
-package-lock.json
 frontend/package-lock.json
+coverage

@@ -3,43 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon --exec ts-node src/app.ts",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
-    "start": "node dist/app.js",
-    "build": "tsc",
-    "build:all": "npm run build && npm --prefix frontend ci --include=dev && npm --prefix frontend run build",
-    "test": "vitest run src/tests",
-    "test:coverage": "vitest run src/tests --coverage",
-    "schema:create": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:create --run",
-    "schema:update": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:update --run",
-    "seed": "ts-node src/scripts/seed.ts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
-  },
-  "dependencies": {
-    "@mikro-orm/core": "^6.6.16",
-    "@mikro-orm/postgresql": "^6.6.16",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1",
-    "reflect-metadata": "^0.2.2",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "@mikro-orm/cli": "^6.6.16",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^24.10.0",
-    "@types/pg": "^8.20.0",
-    "@vitest/coverage-v8": "^4.1.11",
-    "nodemon": "^3.1.14",
-    "prettier": "^3.10.2",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
-  },
-  "mikro-orm": {
-    "useTsNode": true
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build": "npm run build:backend && npm run build:frontend",
+    "start": "npm --prefix backend run start",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "test": "npm run test:backend && npm run test:frontend",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "schema:update": "npm --prefix backend run schema:update",
+    "seed": "npm --prefix backend run seed",
+    "format": "./backend/node_modules/.bin/prettier --write .",
+    "format:check": "./backend/node_modules/.bin/prettier --check ."
   }
 }

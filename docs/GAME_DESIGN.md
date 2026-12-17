@@ -148,36 +148,39 @@ Se mantiene **exactamente la misma organización** de carpetas que `Gestor-de-tu
 
 ```text
 dont-black-out/
-├── .github/workflows/verificacion.yml   # CI: build + Vitest + Playwright
-├── e2e/                                 # Tests E2E con Playwright
-├── frontend/                            # React + Vite + TypeScript + Tailwind
+├── .github/workflows/ci.yml   # CI: build + lint + Vitest (backend & frontend)
+├── docker-compose.yml         # PostgreSQL 17 local (puerto 5433)
+├── e2e/                       # Tests E2E con Playwright
+├── backend/                   # Node.js + Express + TS + MikroORM + Postgres
 │   └── src/
-│       ├── assets/                      # Escenas POV estilo Telltale
-│       ├── components/                  # Hud, SceneView, ActionBar, EventModal, EndingCard
-│       ├── context/                     # AuthContext, GameContext
-│       ├── hooks/
-│       ├── layouts/
-│       ├── pages/                       # Home, Game, Endings, Leaderboard, Login
-│       └── services/                    # Llamadas HTTP a la API
-└── src/                                 # Backend: Node.js + Express + TS + MikroORM + Postgres
-    ├── controllers/
-    ├── entities/
-    │   ├── User.entity.ts
-    │   ├── Archetype.entity.ts
-    │   ├── NightRun.entity.ts
-    │   ├── TurnLog.entity.ts
-    │   ├── Consumable.entity.ts
-    │   ├── GameEvent.entity.ts
-    │   ├── Ending.entity.ts
-    │   └── UserEnding.entity.ts
-    ├── repositories/
-    ├── routes/
-    ├── schemas/                         # Validación con Zod
-    ├── security/                        # JWT, hash de passwords, auth opcional (invitado)
-    ├── services/                        # Motor de reglas (todo calculado en server)
-    ├── scripts/                         # Seed de arquetipos, consumibles, eventos y finales
-    ├── shared/
-    └── tests/                           # Vitest (unitarios del motor + integración)
+│       ├── controllers/
+│       ├── entities/
+│       │   ├── User.entity.ts
+│       │   ├── Archetype.entity.ts
+│       │   ├── NightRun.entity.ts
+│       │   ├── TurnLog.entity.ts
+│       │   ├── Consumable.entity.ts
+│       │   ├── GameEvent.entity.ts
+│       │   ├── Ending.entity.ts
+│       │   └── UserEnding.entity.ts
+│       ├── repositories/
+│       ├── routes/
+│       ├── schemas/           # Validación con Zod
+│       ├── security/          # scrypt, JWT, cookies HttpOnly, rate limit, headers
+│       ├── services/          # Motor de reglas (todo calculado en server)
+│       ├── scripts/           # Seed bilingüe ES/EN
+│       ├── shared/
+│       └── tests/             # Vitest
+└── frontend/                  # React + Vite + TypeScript
+    └── src/
+        ├── assets/            # Escenas POV estilo Telltale
+        ├── components/        # Hud, SceneView, ActionBar, EventModal, EndingCard
+        ├── context/           # AuthContext, LanguageContext
+        ├── hooks/
+        ├── i18n/              # es.ts, en.ts
+        ├── layouts/
+        ├── pages/             # Home, Game, Endings, Leaderboard, Login
+        └── services/          # Llamadas HTTP a la API
 ```
 
 ### Principio clave (anti-trampa)

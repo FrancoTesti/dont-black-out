@@ -196,6 +196,12 @@ export function RoomShell({
         position={[0, wh / 2, -depth / 2]}
         color={wallColor}
       />
+      {/* Front wall (360° enclosure) */}
+      <ToonBox
+        args={[width, wh, wallThickness]}
+        position={[0, wh / 2, depth / 2]}
+        color={wallColor}
+      />
       {/* Left wall */}
       <ToonBox
         args={[wallThickness, wh, depth]}
@@ -213,6 +219,11 @@ export function RoomShell({
       <ToonBox
         args={[width - 0.1, 0.16, 0.08]}
         position={[0, 0.08, -depth / 2 + 0.12]}
+        color={trimColor}
+      />
+      <ToonBox
+        args={[width - 0.1, 0.16, 0.08]}
+        position={[0, 0.08, depth / 2 - 0.12]}
         color={trimColor}
       />
       <ToonBox

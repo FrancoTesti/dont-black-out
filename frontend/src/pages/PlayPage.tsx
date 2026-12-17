@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { EndingSummary } from '@/components/game/EndingSummary';
 import { EventModal } from '@/components/game/EventModal';
 import { SceneView } from '@/components/game/SceneView';
-import { StatsBar } from '@/components/game/StatsBar';
 import { TopBar } from '@/components/ui/TopBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { handleLoadArchetypes } from '@/handlers/catalog.handler';
@@ -17,12 +16,6 @@ import {
   handleStartRun,
 } from '@/handlers/game.handler';
 import type { ArchetypeView, GameZone, RunSummary, RunView } from '@/types/api';
-
-function formatDelta(label: string, value: number, suffix = ''): string | null {
-  if (value === 0) return null;
-  const sign = value > 0 ? '+' : '';
-  return `${label} ${sign}${value}${suffix}`;
-}
 
 export function PlayPage() {
   const { id } = useParams();
@@ -168,6 +161,24 @@ export function PlayPage() {
     navigate('/play');
   };
 
+  if (!loading && run && run.status === 'active') {
+    return (
+      <>
+        <SceneView
+          run={run}
+          busy={busy}
+          error={error}
+          onAction={handleActionClick}
+          onMoveZone={handleZoneClick}
+          onGoToClub={handleClubClick}
+        />
+        {run.pendingEvent && (
+          <EventModal event={run.pendingEvent} busy={busy} onSelectChoice={handleChoiceClick} />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="page-shell">
       <TopBar />
@@ -178,94 +189,6 @@ export function PlayPage() {
         <p className="muted-text center-text">{t.app.loading}</p>
       ) : summary && run && run.status !== 'active' ? (
         <EndingSummary summary={summary} onPlayAgain={handlePlayAgain} />
-      ) : run ? (
-        <main className="game-layout">
-          <SceneView
-            zone={run.zone}
-            zoneLabel={run.zoneLabel}
-            phase={run.phase}
-            clock={run.clock}
-            alcohol={run.stats.alcohol}
-            friends={run.stats.friends}
-            lastMessage={run.lastMessage}
-            madeNewFriend={run.madeNewFriend}
-          />
-
-          <StatsBar stats={run.stats} />
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>{t.game.zonesTitle}</h2>
-              {run.phase === 'pregame' && (
-                <button
-                  type="button"
-                  className="btn btn-club"
-                  disabled={!run.canGoToClub || busy}
-                  onClick={handleClubClick}
-                >
-                  {t.game.goToClub} (${run.clubEntryFee})
-                </button>
-              )}
-            </div>
-            <div className="zone-row">
-              {run.availableZones.map((zone) => (
-                <button
-                  key={zone.code}
-                  type="button"
-                  className={`zone-btn ${zone.current ? 'is-current' : ''}`}
-                  disabled={zone.current || busy || Boolean(run.pendingEvent)}
-                  onClick={() => handleZoneClick(zone.code)}
-                >
-                  {zone.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel">
-            <h2>{t.game.actionsTitle}</h2>
-            <div className="actions-grid">
-              {run.availableActions.map((action) => {
-                const tags = [
-                  formatDelta(t.game.stats.alcohol, action.alcoholDelta, '%'),
-                  formatDelta(t.game.stats.hype, action.hypeDelta),
-                  formatDelta(t.game.stats.bladder, action.bladderDelta, '%'),
-                  formatDelta(t.game.stats.energy, action.energyDelta, '%'),
-                ].filter((tag): tag is string => tag !== null);
-
-                return (
-                  <button
-                    key={action.code}
-                    type="button"
-                    className="action-card"
-                    disabled={!action.canAfford || busy || Boolean(run.pendingEvent)}
-                    onClick={() => handleActionClick(action.code)}
-                  >
-                    <div className="action-head">
-                      <strong>{action.name}</strong>
-                      <span className="action-meta">
-                        {action.cost > 0 ? `$${action.cost}` : t.game.free} · {action.minutes}{' '}
-                        {t.game.minutes}
-                      </span>
-                    </div>
-                    <p className="action-desc">{action.description}</p>
-                    <div className="action-tags">
-                      {tags.map((tag) => (
-                        <span key={tag} className="tag-chip">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {run.pendingEvent && (
-            <EventModal event={run.pendingEvent} busy={busy} onSelectChoice={handleChoiceClick} />
-          )}
-        </main>
       ) : (
         <main className="archetype-section">
           <h1>{t.game.chooseArchetype}</h1>

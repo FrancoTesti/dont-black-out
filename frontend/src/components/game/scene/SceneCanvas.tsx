@@ -1,4 +1,4 @@
-import { Component, type MutableRefObject, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import type { GameZone } from '@/types/api';
 import {
@@ -8,7 +8,9 @@ import {
   DanceFloorScene,
   FoodStandScene,
 } from './ClubZones';
-import { PovCamera, type PointerState } from './PovCamera';
+import { FirstPersonController } from './FirstPersonController';
+import type { ResolvedInteractable } from './interactables';
+import { InteractableWorld } from './InteractableWorld';
 import {
   KitchenScene,
   LivingRoomScene,
@@ -80,23 +82,44 @@ interface SceneCanvasProps {
   zone: GameZone;
   alcohol: number;
   friends: number;
-  pointerRef: MutableRefObject<PointerState>;
+  locked: boolean;
+  frozen: boolean;
+  interactables: ResolvedInteractable[];
+  focusedId: string | null;
+  onFocusChange: (item: ResolvedInteractable | null) => void;
 }
 
-export function SceneCanvas({ zone, alcohol, friends, pointerRef }: SceneCanvasProps) {
+export function SceneCanvas({
+  zone,
+  alcohol,
+  friends,
+  locked,
+  frozen,
+  interactables,
+  focusedId,
+  onFocusChange,
+}: SceneCanvasProps) {
   const atmosphere = ZONE_ATMOSPHERE[zone];
 
   return (
     <WebGLErrorBoundary fallbackBg={atmosphere.bg}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ fov: 58, near: 0.1, far: 40, position: [0, 1.62, 3.15] }}
+        camera={{ fov: 68, near: 0.1, far: 40, position: [0, 1.6, 2.3] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <color attach="background" args={[atmosphere.bg]} />
-        <fog attach="fog" args={[atmosphere.fog, 5.5, 16]} />
-        <PovCamera alcohol={alcohol} pointerRef={pointerRef} />
+        <fog attach="fog" args={[atmosphere.fog, 6, 17]} />
+        <FirstPersonController
+          zone={zone}
+          alcohol={alcohol}
+          locked={locked}
+          frozen={frozen}
+          interactables={interactables}
+          onFocusChange={onFocusChange}
+        />
         <ZoneWorld key={zone} zone={zone} friends={friends} />
+        <InteractableWorld items={interactables} focusedId={focusedId} />
       </Canvas>
     </WebGLErrorBoundary>
   );

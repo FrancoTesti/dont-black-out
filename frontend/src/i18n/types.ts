@@ -60,6 +60,28 @@ export interface TranslationDictionary {
     newFriend: string;
     dangerWarning: string;
     lookHint: string;
+    hud: {
+      objectivesTitle: string;
+      goToPrefix: string;
+      pressKey: string;
+      notEnoughCash: string;
+      clickToPlay: string;
+      pausedTitle: string;
+      resume: string;
+      controlsHint: string;
+      controlsMove: string;
+      controlsLook: string;
+      controlsInteract: string;
+      controlsPause: string;
+      objPregameDrink: string;
+      objMakeFriends: string;
+      objGoToClub: string;
+      objClubEnjoy: string;
+      objSurvive: string;
+      objUrgentWater: string;
+      objUrgentRestroom: string;
+      objUrgentEnergy: string;
+    };
     stats: {
       alcohol: string;
       hype: string;

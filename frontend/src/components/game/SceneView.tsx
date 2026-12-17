@@ -1,100 +1,173 @@
-import { useRef, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import type { GameZone, NightPhase } from '@/types/api';
-import type { PointerState } from './scene/PovCamera';
+import type { GameZone, RunView } from '@/types/api';
+import { GameHud } from './GameHud';
+import { resolveZoneInteractables, type ResolvedInteractable } from './scene/interactables';
 import { SceneCanvas } from './scene/SceneCanvas';
 
 interface SceneViewProps {
-  zone: GameZone;
-  zoneLabel: string;
-  phase: NightPhase;
-  clock: string;
-  alcohol: number;
-  friends: number;
-  lastMessage: string | null;
-  madeNewFriend: boolean;
+  run: RunView;
+  busy: boolean;
+  error: string | null;
+  onAction: (code: string) => void;
+  onMoveZone: (zone: GameZone) => void;
+  onGoToClub: () => void;
 }
 
-function getAlcoholFilterStyle(alcohol: number): CSSProperties {
-  if (alcohol <= 30) return {};
-  if (alcohol <= 60) {
-    const sat = 1 + ((alcohol - 30) / 30) * 0.38;
+function getAlcoholVisualStyle(alcohol: number): CSSProperties {
+  if (alcohol <= 25) return {};
+  if (alcohol <= 50) {
+    const sat = 1 + ((alcohol - 25) / 25) * 0.35;
     return { filter: `saturate(${sat.toFixed(2)})` };
   }
-  if (alcohol <= 85) {
-    const progress = (alcohol - 60) / 25;
-    const blur = (progress * 1.5).toFixed(2);
+  if (alcohol <= 78) {
+    const progress = (alcohol - 50) / 28;
+    const blur = (progress * 1.6).toFixed(2);
+    const shift = (progress * 4.5).toFixed(1);
     return {
-      filter: `saturate(1.45) contrast(1.06) blur(${blur}px)`,
+      filter: `saturate(1.42) contrast(1.06) blur(${blur}px) drop-shadow(${shift}px 0 0 rgba(255, 0, 110, 0.35)) drop-shadow(-${shift}px 0 0 rgba(56, 232, 255, 0.35))`,
     };
   }
+  const progress = Math.min(1, (alcohol - 78) / 22);
+  const blur = (1.6 + progress * 1.8).toFixed(2);
+  const shift = (4.5 + progress * 6).toFixed(1);
   return {
-    filter: 'saturate(1.65) contrast(1.12) blur(2.1px)',
+    filter: `saturate(1.65) contrast(1.12) blur(${blur}px) drop-shadow(${shift}px 1px 0 rgba(255, 0, 110, 0.45)) drop-shadow(-${shift}px -1px 0 rgba(56, 232, 255, 0.45))`,
   };
 }
 
 export function SceneView({
-  zone,
-  zoneLabel,
-  phase,
-  clock,
-  alcohol,
-  friends,
-  lastMessage,
-  madeNewFriend,
+  run,
+  busy,
+  error,
+  onAction,
+  onMoveZone,
+  onGoToClub,
 }: SceneViewProps) {
   const { t } = useLanguage();
-  const pointerRef = useRef<PointerState>({ x: 0, y: 0 });
-  const alcoholStyle = getAlcoholFilterStyle(alcohol);
-  const isCritical = alcohol >= 86;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [locked, setLocked] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
+  const focusedRef = useRef<ResolvedInteractable | null>(null);
+  const busyRef = useRef(busy);
 
-  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    pointerRef.current.x = Math.max(-1, Math.min(1, nx));
-    pointerRef.current.y = Math.max(-1, Math.min(1, ny));
-  };
+  focusedRef.current = focused;
+  busyRef.current = busy;
 
-  const handleMouseLeave = () => {
-    pointerRef.current.x = 0;
-    pointerRef.current.y = 0;
-  };
+  const interactables = useMemo(
+    () =>
+      resolveZoneInteractables(run, {
+        goToClub: t.game.goToClub,
+        goToPrefix: t.game.hud.goToPrefix,
+        free: t.game.free,
+        minutes: t.game.minutes,
+      }),
+    [run, t.game.free, t.game.goToClub, t.game.hud.goToPrefix, t.game.minutes],
+  );
+
+  // Sync pointer lock state
+  useEffect(() => {
+    const handleChange = () => {
+      const isNowLocked = document.pointerLockElement === stageRef.current;
+      setLocked(isNowLocked);
+      if (isNowLocked) setHasStarted(true);
+    };
+    document.addEventListener('pointerlockchange', handleChange);
+    return () => {
+      document.removeEventListener('pointerlockchange', handleChange);
+      if (document.pointerLockElement === stageRef.current) {
+        document.exitPointerLock?.();
+      }
+    };
+  }, []);
+
+  // Automatically release pointer lock when a Telltale event modal appears
+  useEffect(() => {
+    if (run.pendingEvent && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+  }, [run.pendingEvent]);
+
+  const requestLock = useCallback(() => {
+    if (run.pendingEvent) return;
+    stageRef.current?.requestPointerLock?.();
+  }, [run.pendingEvent]);
+
+  const triggerFocused = useCallback(() => {
+    const item = focusedRef.current;
+    if (!item || item.disabled || busyRef.current || run.pendingEvent) return;
+    if (item.kind === 'action') {
+      onAction(item.targetCode);
+    } else if (item.kind === 'zone') {
+      onMoveZone(item.targetCode as GameZone);
+    } else if (item.kind === 'club') {
+      onGoToClub();
+    }
+  }, [onAction, onGoToClub, onMoveZone, run.pendingEvent]);
+
+  // Interact with [E] or left click while pointer is locked
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'KeyE' && locked) {
+        e.preventDefault();
+        triggerFocused();
+      }
+    };
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.button === 0 && locked) {
+        triggerFocused();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('mousedown', handleMouseDown);
+    };
+  }, [locked, triggerFocused]);
+
+  const alcohol = run.stats.alcohol;
+  const alcoholStyle = getAlcoholVisualStyle(alcohol);
+  const isCritical = alcohol >= 80;
+  const isDizzy = alcohol >= 45;
 
   return (
-    <div
-      className={`scene-frame ${isCritical ? 'scene-critical' : ''}`}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-    >
-      <div className="scene-canvas-wrap" style={alcoholStyle}>
-        <SceneCanvas zone={zone} alcohol={alcohol} friends={friends} pointerRef={pointerRef} />
+    <div ref={stageRef} className={`fps-stage ${isCritical ? 'is-critical' : ''}`}>
+      <div className="fps-canvas-wrap" style={alcoholStyle}>
+        <SceneCanvas
+          zone={run.zone}
+          alcohol={alcohol}
+          friends={run.stats.friends}
+          locked={locked}
+          frozen={Boolean(run.pendingEvent)}
+          interactables={interactables}
+          focusedId={focused?.id ?? null}
+          onFocusChange={setFocused}
+        />
       </div>
 
-      <div className="scene-halftone" aria-hidden="true" />
+      {/* Double-vision chromatic shimmer when dizzy */}
+      {isDizzy && (
+        <div
+          className="fps-dizzy-overlay"
+          style={{ opacity: Math.min(0.55, (alcohol - 45) / 65) }}
+          aria-hidden="true"
+        />
+      )}
+
       <div className="scene-comic-frame" aria-hidden="true" />
       {isCritical && <div className="scene-vignette" aria-hidden="true" />}
 
-      <div className="scene-overlay">
-        <div className="scene-header">
-          <div className="scene-title-group">
-            <span className="scene-phase-pill">
-              {phase === 'pregame' ? t.game.phasePregame : t.game.phaseClub}
-            </span>
-            <h1 className="scene-zone-title">{zoneLabel}</h1>
-          </div>
-          <div className="scene-meta-right">
-            <span className="scene-clock">{clock}</span>
-            <span className="scene-look-hint">{t.game.lookHint}</span>
-          </div>
-        </div>
-
-        <div className="scene-footer">
-          {isCritical && <p className="scene-alert">{t.game.dangerWarning}</p>}
-          {madeNewFriend && <p className="scene-toast scene-toast-friend">{t.game.newFriend}</p>}
-          {lastMessage && <p className="scene-caption">{lastMessage}</p>}
-        </div>
-      </div>
+      <GameHud
+        run={run}
+        focused={focused}
+        locked={locked}
+        busy={busy}
+        hasStarted={hasStarted}
+        error={error}
+        onRequestLock={requestLock}
+      />
     </div>
   );
 }

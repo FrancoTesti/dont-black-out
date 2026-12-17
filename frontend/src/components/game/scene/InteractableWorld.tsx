@@ -1,0 +1,203 @@
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { ResolvedInteractable } from './interactables';
+import { ToonBox, ToonCylinder } from './ToonPrimitives';
+
+function BeaconMarker({
+  y,
+  color,
+  focused,
+}: {
+  y: number;
+  color: string;
+  focused: boolean;
+}) {
+  const ref = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    ref.current.position.y = y + Math.sin(t * (focused ? 6 : 3)) * 0.08;
+    ref.current.rotation.y = t * (focused ? 3.5 : 1.4);
+    const s = focused ? 1.4 : 0.9;
+    ref.current.scale.set(s, s, s);
+  });
+
+  return (
+    <mesh ref={ref} position={[0, y, 0]}>
+      <octahedronGeometry args={[0.13, 0]} />
+      <meshBasicMaterial color={focused ? '#ffffff' : color} />
+    </mesh>
+  );
+}
+
+function DoorProp({
+  color,
+  isClub,
+  focused,
+}: {
+  color: string;
+  isClub: boolean;
+  focused: boolean;
+}) {
+  const frameColor = focused ? '#ffffff' : color;
+  const glow = focused ? 2.2 : isClub ? 1.5 : 0.95;
+
+  return (
+    <group>
+      {/* Door panel */}
+      <ToonBox
+        args={[1.28, 2.25, 0.14]}
+        position={[0, 1.12, 0]}
+        color={isClub ? '#2b0920' : '#1b162a'}
+      />
+      {/* Glowing frame */}
+      <ToonBox
+        args={[1.48, 0.12, 0.2]}
+        position={[0, 2.28, 0.02]}
+        color={frameColor}
+        emissive={frameColor}
+        emissiveIntensity={glow}
+      />
+      <ToonBox
+        args={[0.12, 2.28, 0.2]}
+        position={[-0.68, 1.14, 0.02]}
+        color={frameColor}
+        emissive={frameColor}
+        emissiveIntensity={glow}
+      />
+      <ToonBox
+        args={[0.12, 2.28, 0.2]}
+        position={[0.68, 1.14, 0.02]}
+        color={frameColor}
+        emissive={frameColor}
+        emissiveIntensity={glow}
+      />
+      {/* Handle */}
+      <ToonBox args={[0.18, 0.07, 0.12]} position={[0.42, 1.05, 0.12]} color="#ffd166" />
+      {/* Exit sign bar */}
+      <ToonBox
+        args={[0.85, 0.24, 0.12]}
+        position={[0, 2.52, 0.04]}
+        color={color}
+        emissive={color}
+        emissiveIntensity={isClub ? 2.0 : 1.3}
+      />
+      <BeaconMarker y={2.88} color={color} focused={focused} />
+    </group>
+  );
+}
+
+function InteractableItem({
+  item,
+  focused,
+}: {
+  item: ResolvedInteractable;
+  focused: boolean;
+}) {
+  const glow = focused ? 1.8 : 0.75;
+  const ringColor = focused ? '#ffffff' : item.color;
+
+  return (
+    <group position={item.position} rotation={[0, item.rotationY ?? 0, 0]}>
+      {(item.visual === 'door' || item.visual === 'club-door') && (
+        <DoorProp color={item.color} isClub={item.visual === 'club-door'} focused={focused} />
+      )}
+
+      {item.visual === 'water' && (
+        <>
+          <ToonCylinder
+            args={[0.1, 0.08, 0.34, 10]}
+            position={[0, 0.17, 0]}
+            color="#38e8ff"
+            emissive="#38e8ff"
+            emissiveIntensity={glow}
+          />
+          <BeaconMarker y={0.72} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {item.visual === 'beer' && (
+        <>
+          <ToonCylinder
+            args={[0.09, 0.1, 0.36, 10]}
+            position={[0, 0.18, 0]}
+            color="#ffd166"
+            emissive="#ffbe0b"
+            emissiveIntensity={glow}
+          />
+          <BeaconMarker y={0.74} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {item.visual === 'strong-drink' && (
+        <>
+          <ToonCylinder
+            args={[0.07, 0.11, 0.44, 10]}
+            position={[0, 0.22, 0]}
+            color="#ff3e7f"
+            emissive="#ff006e"
+            emissiveIntensity={glow}
+          />
+          <BeaconMarker y={0.82} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {item.visual === 'energy-drink' && (
+        <>
+          <ToonCylinder
+            args={[0.08, 0.08, 0.38, 10]}
+            position={[0, 0.19, 0]}
+            color="#35e08a"
+            emissive="#35e08a"
+            emissiveIntensity={glow}
+          />
+          <BeaconMarker y={0.76} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {item.visual === 'food' && (
+        <>
+          <ToonBox
+            args={[0.56, 0.12, 0.56]}
+            position={[0, 0.06, 0]}
+            color="#f4a261"
+            emissive="#ff9f1c"
+            emissiveIntensity={glow * 0.7}
+          />
+          <BeaconMarker y={0.62} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {item.visual === 'dance' && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <ringGeometry args={[0.55, 0.76, 24]} />
+            <meshBasicMaterial color={ringColor} side={THREE.DoubleSide} />
+          </mesh>
+          <BeaconMarker y={1.05} color={item.color} focused={focused} />
+        </>
+      )}
+
+      {(item.visual === 'chat' || item.visual === 'restroom' || item.visual === 'air') && (
+        <BeaconMarker y={0.55} color={item.color} focused={focused} />
+      )}
+    </group>
+  );
+}
+
+interface InteractableWorldProps {
+  items: ResolvedInteractable[];
+  focusedId: string | null;
+}
+
+export function InteractableWorld({ items, focusedId }: InteractableWorldProps) {
+  return (
+    <group>
+      {items.map((item) => (
+        <InteractableItem key={item.id} item={item} focused={item.id === focusedId} />
+      ))}
+    </group>
+  );
+}

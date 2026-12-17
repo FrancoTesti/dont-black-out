@@ -29,7 +29,7 @@ export function withSchema(schema: string) {
 export default defineConfig({
   entities: [],
   clientUrl:
-    process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5432/dont_black_out',
+    process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5433/dont_black_out',
   driverOptions: { connection: { ssl: dbSsl } },
   pool: { min: 0, max: 10 },
   ...(process.env.DB_SCHEMA ? withSchema(process.env.DB_SCHEMA) : {}),

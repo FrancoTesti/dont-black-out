@@ -1,0 +1,73 @@
+import type { Locale } from '@/i18n/types';
+import {
+  createRun,
+  getRun,
+  getRunSummary,
+  goToClub,
+  moveZone,
+  performAction,
+  resolveEventChoice,
+} from '@/services/game.service';
+import type { GameZone, RunSummary, RunView } from '@/types/api';
+
+const GUEST_TOKEN_PREFIX = 'dbo.guestToken.';
+
+function saveGuestToken(runId: number, token: string): void {
+  if (typeof window !== 'undefined') {
+    window.sessionStorage.setItem(`${GUEST_TOKEN_PREFIX}${runId}`, token);
+  }
+}
+
+function readGuestToken(runId: number): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.sessionStorage.getItem(`${GUEST_TOKEN_PREFIX}${runId}`) ?? undefined;
+}
+
+export async function handleStartRun(archetypeCode: string, locale: Locale): Promise<RunView> {
+  const { run, guestToken } = await createRun(archetypeCode, locale);
+  if (guestToken) {
+    saveGuestToken(run.id, guestToken);
+  }
+  return run;
+}
+
+export async function handleLoadRun(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await getRun(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleMoveZone(
+  runId: number,
+  zone: GameZone,
+  locale: Locale,
+): Promise<RunView> {
+  const { run } = await moveZone(runId, zone, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleGoToClub(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await goToClub(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handlePerformAction(
+  runId: number,
+  consumableCode: string,
+  locale: Locale,
+): Promise<RunView> {
+  const { run } = await performAction(runId, consumableCode, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleResolveEventChoice(
+  runId: number,
+  choiceCode: string,
+  locale: Locale,
+): Promise<RunView> {
+  const { run } = await resolveEventChoice(runId, choiceCode, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleLoadSummary(runId: number, locale: Locale): Promise<RunSummary> {
+  return getRunSummary(runId, locale, readGuestToken(runId));
+}

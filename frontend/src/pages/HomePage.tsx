@@ -1,46 +1,26 @@
 import { useEffect, useState } from 'react';
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { Link } from 'react-router-dom';
+import { TopBar } from '@/components/ui/TopBar';
+import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-
-type ApiStatus = 'checking' | 'online' | 'offline';
+import { type ApiStatus, handleCheckHealth } from '@/handlers/home.handler';
 
 export function HomePage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch('/api/health', { signal: controller.signal })
-      .then((res) => setApiStatus(res.ok ? 'online' : 'offline'))
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setApiStatus('offline');
-        }
-      });
-
+    handleCheckHealth(controller.signal)
+      .then(setApiStatus)
+      .catch(() => {});
     return () => controller.abort();
   }, []);
 
-  const statusText =
-    apiStatus === 'online'
-      ? t.home.apiOnline
-      : apiStatus === 'offline'
-        ? t.home.apiOffline
-        : t.home.apiChecking;
-
   return (
-    <div className="home-shell">
-      <header className="top-bar">
-        <span className="brand-mark">{t.app.title}</span>
-        <div className="top-bar-actions">
-          <span className={`status-pill status-${apiStatus}`}>
-            <span className="status-dot" aria-hidden="true" />
-            {t.home.apiStatusLabel}: {statusText}
-          </span>
-          <LanguageSwitcher />
-        </div>
-      </header>
+    <div className="page-shell">
+      <TopBar apiStatus={apiStatus} />
 
       <main className="hero">
         <span className="hero-badge">{t.app.badge}</span>
@@ -50,14 +30,15 @@ export function HomePage() {
         <p className="hero-description">{t.home.description}</p>
 
         <div className="hero-cta">
-          <button type="button" className="btn btn-primary" disabled>
-            {t.home.playGuest}
-          </button>
-          <button type="button" className="btn btn-secondary" disabled>
-            {t.home.signIn}
-          </button>
+          <Link to="/play" className="btn btn-primary">
+            {user ? t.home.playNow : t.home.playGuest}
+          </Link>
+          {!user && (
+            <Link to="/login" className="btn btn-secondary">
+              {t.home.signIn}
+            </Link>
+          )}
         </div>
-        <p className="hero-note">{t.home.comingSoon}</p>
 
         <section className="pillars" aria-label={t.home.headline}>
           <article className="pillar-card">

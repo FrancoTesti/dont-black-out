@@ -39,6 +39,12 @@ dont-black-out/
 └── docs/       # Game design documentation
 ```
 
+**Request flow across the whole app:**
+
+```text
+Page -> Handler -> Service (frontend) -> api.ts -> app.ts -> routes -> controller (Zod) -> service (backend) -> PostgreSQL
+```
+
 ---
 
 ## Running Locally

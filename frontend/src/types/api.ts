@@ -1,0 +1,134 @@
+export type NightPhase = 'pregame' | 'club';
+
+export type GameZone =
+  | 'living_room'
+  | 'kitchen'
+  | 'pregame_restroom'
+  | 'pregame_patio'
+  | 'dance_floor'
+  | 'bar'
+  | 'club_restroom'
+  | 'club_patio'
+  | 'food_stand';
+
+export type RunStatus = 'active' | 'won' | 'lost';
+
+export interface PublicUser {
+  id: number;
+  username: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface ArchetypeView {
+  code: string;
+  name: string;
+  description: string;
+  startingCash: number;
+  startingEnergy: number;
+  startingHype: number;
+  startingFriends: number;
+}
+
+export interface EndingView {
+  code: string;
+  title: string;
+  description: string;
+  category: 'victory' | 'defeat';
+  unlocked: boolean;
+}
+
+export interface RunActionView {
+  code: string;
+  name: string;
+  description: string;
+  minutes: number;
+  cost: number;
+  canAfford: boolean;
+  alcoholDelta: number;
+  hypeDelta: number;
+  bladderDelta: number;
+  energyDelta: number;
+  isDrink: boolean;
+}
+
+export interface RunEventView {
+  code: string;
+  title: string;
+  description: string;
+  choices: Array<{
+    code: string;
+    label: string;
+    allowed: boolean;
+    lockReason?: 'friends' | 'alcohol' | 'cash';
+  }>;
+}
+
+export interface RunView {
+  id: number;
+  status: RunStatus;
+  phase: NightPhase;
+  zone: GameZone;
+  zoneLabel: string;
+  clock: string;
+  minuteOfNight: number;
+  maxMinutes: number;
+  turnCount: number;
+  archetype: {
+    code: string;
+    name: string;
+  };
+  stats: {
+    alcohol: number;
+    hype: number;
+    bladder: number;
+    energy: number;
+    cash: number;
+    friends: number;
+    score: number;
+  };
+  availableZones: Array<{ code: GameZone; label: string; current: boolean }>;
+  canGoToClub: boolean;
+  clubEntryFee: number;
+  availableActions: RunActionView[];
+  pendingEvent: RunEventView | null;
+  ending: {
+    code: string;
+    title: string;
+    description: string;
+    category: 'victory' | 'defeat';
+  } | null;
+  lastMessage: string | null;
+  madeNewFriend: boolean;
+}
+
+export interface RunSummaryChoice {
+  clock: string;
+  eventCode: string;
+  eventTitle: string;
+  choiceCode: string | null;
+  choiceLabel: string | null;
+  percentage: number;
+}
+
+export interface RunSummary {
+  run: RunView;
+  choices: RunSummaryChoice[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  username: string;
+  archetype: string;
+  ending: string | null;
+  status: RunStatus;
+  score: number;
+  friends: number;
+  endedAt: string | null;
+}
+
+export interface HealthResponse {
+  status: string;
+  service: string;
+  timestamp: string;
+}

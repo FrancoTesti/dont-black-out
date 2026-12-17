@@ -2,7 +2,37 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameZone } from '@/types/api';
-import { ZONE_BOUNDS, type ResolvedInteractable } from './interactables';
+import { ZONE_BOUNDS, ZONE_OBSTACLES, type Aabb, type ResolvedInteractable } from './interactables';
+
+const PLAYER_RADIUS = 0.34;
+
+function resolveCircleAabb(pos: THREE.Vector3, box: Aabb, radius: number): void {
+  const closestX = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
+  const closestZ = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
+  const dx = pos.x - closestX;
+  const dz = pos.z - closestZ;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq >= radius * radius) return;
+
+  if (distSq > 0.00001) {
+    const dist = Math.sqrt(distSq);
+    const push = radius - dist;
+    pos.x += (dx / dist) * push;
+    pos.z += (dz / dist) * push;
+  } else {
+    // Player center is inside box: push out along nearest edge
+    const leftPen = pos.x - box.minX;
+    const rightPen = box.maxX - pos.x;
+    const topPen = pos.z - box.minZ;
+    const bottomPen = box.maxZ - pos.z;
+    const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+    if (minPen === leftPen) pos.x = box.minX - radius;
+    else if (minPen === rightPen) pos.x = box.maxX + radius;
+    else if (minPen === topPen) pos.z = box.minZ - radius;
+    else pos.z = box.maxZ + radius;
+  }
+}
 
 interface FirstPersonControllerProps {
   zone: GameZone;
@@ -128,10 +158,18 @@ export function FirstPersonController({
     velRef.current.x = THREE.MathUtils.lerp(velRef.current.x, targetVx, accel);
     velRef.current.z = THREE.MathUtils.lerp(velRef.current.z, targetVz, accel);
 
-    // Apply velocity & clamp to room bounds
+    // Apply velocity, resolve solid furniture collisions & clamp to room bounds
     const bounds = ZONE_BOUNDS[zone];
-    posRef.current.x = THREE.MathUtils.clamp(posRef.current.x + velRef.current.x * dt, bounds.minX, bounds.maxX);
-    posRef.current.z = THREE.MathUtils.clamp(posRef.current.z + velRef.current.z * dt, bounds.minZ, bounds.maxZ);
+    posRef.current.x += velRef.current.x * dt;
+    posRef.current.z += velRef.current.z * dt;
+
+    const obstacles = ZONE_OBSTACLES[zone] ?? [];
+    for (const box of obstacles) {
+      resolveCircleAabb(posRef.current, box, PLAYER_RADIUS);
+    }
+
+    posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, bounds.minX, bounds.maxX);
+    posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, bounds.minZ, bounds.maxZ);
 
     // Walking head-bob + drunken sway
     const horizSpeed = Math.hypot(velRef.current.x, velRef.current.z);

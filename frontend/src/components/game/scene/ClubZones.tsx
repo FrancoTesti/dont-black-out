@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -11,171 +11,308 @@ import {
   ToonBox,
   ToonCylinder,
   ToonSphere,
+  type HairStyle,
 } from './ToonPrimitives';
 
 interface ZoneProps {
   friends: number;
 }
 
+const CROWD_MEMBERS: Array<{
+  pos: [number, number, number];
+  rotY: number;
+  shirt: string;
+  jacket?: string;
+  pants: string;
+  skin: string;
+  hair: string;
+  hairStyle: HairStyle;
+  handsUp?: boolean;
+}> = [
+  // Ground floor crowd (18 varied people!)
+  { pos: [-4.5, 0, -4.5], rotY: 0.4, shirt: '#f8fafc', jacket: '#1e293b', pants: '#0f172a', skin: '#f1c27d', hair: '#1c1208', hairStyle: 'short', handsUp: true },
+  { pos: [-2.6, 0, -4.9], rotY: 0.15, shirt: '#ec4899', pants: '#1e1b4b', skin: '#ffdbac', hair: '#6b3e26', hairStyle: 'long' },
+  { pos: [2.2, 0, -5.0], rotY: -0.2, shirt: '#38bdf8', jacket: '#0f172a', pants: '#1e293b', skin: '#e0ac69', hair: '#111118', hairStyle: 'cap', handsUp: true },
+  { pos: [4.6, 0, -4.3], rotY: -0.5, shirt: '#facc15', pants: '#334155', skin: '#c68642', hair: '#1f1612', hairStyle: 'curly' },
+  { pos: [-5.4, 0, -2.1], rotY: 0.9, shirt: '#a855f7', pants: '#111827', skin: '#f1c27d', hair: '#3b2314', hairStyle: 'long' },
+  { pos: [-3.4, 0, -2.8], rotY: 0.6, shirt: '#22c55e', jacket: '#18181b', pants: '#09090b', skin: '#d89b65', hair: '#111118', hairStyle: 'short' },
+  { pos: [3.6, 0, -2.2], rotY: -0.7, shirt: '#fb7185', pants: '#1e293b', skin: '#ffdbac', hair: '#854d0e', hairStyle: 'long', handsUp: true },
+  { pos: [5.5, 0, -1.5], rotY: -1.0, shirt: '#e2e8f0', jacket: '#312e81', pants: '#0f172a', skin: '#e0ac69', hair: '#18141e', hairStyle: 'short' },
+  { pos: [-5.0, 0, 0.8], rotY: 1.1, shirt: '#f97316', pants: '#1f2937', skin: '#c68642', hair: '#1c1208', hairStyle: 'curly' },
+  { pos: [-2.8, 0, 1.3], rotY: 0.5, shirt: '#06b6d4', pants: '#0f172a', skin: '#f1c27d', hair: '#2b1b12', hairStyle: 'cap' },
+  { pos: [0.6, 0, 0.9], rotY: -0.1, shirt: '#ffffff', jacket: '#09090b', pants: '#18181b', skin: '#ffdbac', hair: '#451a03', hairStyle: 'short', handsUp: true },
+  { pos: [3.2, 0, 1.6], rotY: -0.6, shirt: '#c084fc', pants: '#1e1b4b', skin: '#e0ac69', hair: '#111118', hairStyle: 'long' },
+  { pos: [5.2, 0, 2.0], rotY: -1.1, shirt: '#ef4444', pants: '#111827', skin: '#d89b65', hair: '#231709', hairStyle: 'short' },
+  { pos: [-4.2, 0, 3.6], rotY: 0.8, shirt: '#fde047', jacket: '#1e293b', pants: '#0f172a', skin: '#f1c27d', hair: '#713f12', hairStyle: 'long' },
+  { pos: [4.4, 0, 3.8], rotY: -0.9, shirt: '#2dd4bf', pants: '#1e293b', skin: '#c68642', hair: '#09090b', hairStyle: 'curly' },
+  { pos: [-1.6, 0, -3.6], rotY: 0.25, shirt: '#f472b6', pants: '#18181b', skin: '#ffdbac', hair: '#292524', hairStyle: 'long', handsUp: true },
+  // 2nd floor VIP balcony silhouettes (on top of right balcony y = 3.6)
+  { pos: [8.4, 3.6, -4.0], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'long', handsUp: true },
+  { pos: [8.4, 3.6, -2.1], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'short', handsUp: true },
+  { pos: [8.4, 3.6, -0.2], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'curly', handsUp: true },
+  { pos: [8.4, 3.6, 1.7], rotY: -Math.PI / 2, shirt: '#09090f', skin: '#141220', hair: '#05050a', pants: '#05050a', hairStyle: 'long', handsUp: true },
+];
+
 export function DanceFloorScene({ friends }: ZoneProps) {
   const discoRef = useRef<THREE.Group>(null);
   const lightARef = useRef<THREE.PointLight>(null);
   const lightBRef = useRef<THREE.PointLight>(null);
   const eqRefs = useRef<Array<THREE.Mesh | null>>([]);
-
-  const tiles = useMemo(() => {
-    const list: Array<{ x: number; z: number; color: string }> = [];
-    const palette = ['#ff006e', '#38e8ff', '#8338ec', '#ffbe0b'];
-    for (let ix = -3; ix <= 3; ix++) {
-      for (let iz = -2; iz <= 1; iz++) {
-        const color = palette[Math.abs(ix * 3 + iz * 5) % palette.length];
-        list.push({ x: ix * 0.95, z: iz * 0.95 - 0.6, color });
-      }
-    }
-    return list;
-  }, []);
+  const vipWallRef = useRef<THREE.MeshBasicMaterial>(null);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (discoRef.current) {
-      discoRef.current.rotation.y = t * 0.85;
+      discoRef.current.rotation.y = t * 0.65;
     }
     if (lightARef.current) {
-      lightARef.current.position.x = Math.sin(t * 1.9) * 3.4;
-      lightARef.current.position.z = Math.cos(t * 1.5) * 2.2 - 1.0;
+      lightARef.current.position.x = Math.sin(t * 1.4) * 6.5;
+      lightARef.current.position.z = Math.cos(t * 1.1) * 5.0 - 1.5;
     }
     if (lightBRef.current) {
-      lightBRef.current.position.x = Math.cos(t * 2.1) * 3.4;
-      lightBRef.current.position.z = Math.sin(t * 1.7) * 2.2 - 1.0;
+      lightBRef.current.position.x = Math.cos(t * 1.6) * 6.5;
+      lightBRef.current.position.z = Math.sin(t * 1.3) * 5.0 - 1.5;
+    }
+    if (vipWallRef.current) {
+      const hue = 0.56 + Math.sin(t * 0.45) * 0.14; // electric cyan-blue <-> violet-magenta
+      vipWallRef.current.color.setHSL(hue, 0.95, 0.52);
     }
     eqRefs.current.forEach((bar, idx) => {
       if (!bar) return;
-      const scaleY = 0.4 + Math.abs(Math.sin(t * 5.5 + idx * 0.9)) * 1.4;
+      const scaleY = 0.45 + Math.abs(Math.sin(t * 5.2 + idx * 0.75)) * 1.6;
       bar.scale.y = scaleY;
-      bar.position.y = 1.65 + (scaleY * 0.45) / 2;
+      bar.position.y = 2.6 + (scaleY * 0.6) / 2;
     });
   });
 
   return (
     <group>
-      <ambientLight intensity={0.32} color="#6c3483" />
-      <pointLight ref={lightARef} position={[-2.5, 3.2, -1]} intensity={24} distance={13} color="#ff006e" />
-      <pointLight ref={lightBRef} position={[2.5, 3.2, -1]} intensity={24} distance={13} color="#38e8ff" />
-      <pointLight position={[0, 2.2, -2.5]} intensity={14} distance={10} color="#9b5de5" />
+      {/* Dramatic blue/cyan/magenta mega-club lighting */}
+      <ambientLight intensity={0.42} color="#3b82f6" />
+      <pointLight ref={lightARef} position={[-5, 6.8, -2]} intensity={65} distance={24} color="#00e5ff" />
+      <pointLight ref={lightBRef} position={[5, 6.8, -2]} intensity={55} distance={24} color="#2563eb" />
+      <pointLight position={[0, 5.2, -7.2]} intensity={45} distance={18} color="#a855f7" />
+      <pointLight position={[-8, 3.2, -1.5]} intensity={35} distance={14} color="#00e5ff" />
+      <pointLight position={[0, 3.2, 7.5]} intensity={30} distance={14} color="#38bdf8" />
 
+      {/* Giant 22 x 8.8 x 22 nightclub hall */}
       <RoomShell
-        width={10.5}
-        height={4.2}
-        depth={9.2}
-        floorColor="#10081c"
-        wallColor="#160a26"
-        ceilingColor="#090412"
-        gridColor="#2e174d"
+        width={22}
+        height={8.8}
+        depth={22}
+        floorColor="#090b14"
+        wallColor="#0b1024"
+        ceilingColor="#05060d"
+        gridColor="#1d4ed8"
       />
 
-      {/* Glowing dance floor tiles */}
-      {tiles.map((tile, i) => (
-        <mesh key={i} position={[tile.x, 0.025, tile.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.82, 0.82]} />
-          <meshBasicMaterial color={tile.color} transparent opacity={0.35} />
+      {/* Central suspended illuminated curved dome (from reference photos) */}
+      <group position={[0, 7.4, -2.5]}>
+        <mesh scale={[3.4, 0.7, 2.8]}>
+          <sphereGeometry args={[1.2, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+          <meshStandardMaterial color="#e0f2fe" emissive="#38bdf8" emissiveIntensity={0.45} side={THREE.DoubleSide} />
         </mesh>
-      ))}
-
-      {/* Spinning disco ball + light beams */}
-      <group ref={discoRef} position={[0, 3.4, -1.6]}>
-        <ToonCylinder args={[0.02, 0.02, 0.8, 6]} position={[0, 0.45, 0]} color="#444" />
-        <mesh>
-          <icosahedronGeometry args={[0.42, 1]} />
-          <meshStandardMaterial color="#ffffff" metalness={0.85} roughness={0.15} flatShading />
-        </mesh>
-        <mesh position={[-1.1, -1.3, 0]} rotation={[0, 0, -0.65]}>
-          <coneGeometry args={[0.75, 3.2, 8, 1, true]} />
-          <meshBasicMaterial color="#ff006e" transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
-        </mesh>
-        <mesh position={[1.1, -1.3, 0]} rotation={[0, 0, 0.65]}>
-          <coneGeometry args={[0.75, 3.2, 8, 1, true]} />
-          <meshBasicMaterial color="#38e8ff" transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
+        {/* Lighting truss ring */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.35, 0]}>
+          <torusGeometry args={[3.9, 0.08, 8, 28]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
         </mesh>
       </group>
 
-      {/* DJ Booth */}
-      <group position={[0, 0, -3.5]}>
-        <ToonBox args={[3.2, 1.15, 0.95]} position={[0, 0.58, 0]} color="#140c24" />
-        <ToonBox args={[2.8, 0.14, 0.08]} position={[0, 0.85, 0.5]} color="#38e8ff" emissive="#38e8ff" emissiveIntensity={1.6} />
-        <ToonBox args={[2.8, 0.1, 0.08]} position={[0, 0.42, 0.5]} color="#ff006e" emissive="#ff006e" emissiveIntensity={1.6} />
-        {/* Turntables */}
-        <ToonCylinder args={[0.24, 0.24, 0.06, 12]} position={[-0.65, 1.2, 0]} color="#222" />
-        <ToonCylinder args={[0.24, 0.24, 0.06, 12]} position={[0.65, 1.2, 0]} color="#222" />
-        {/* DJ silhouette */}
+      {/* Tensioned white triangular ceiling sails */}
+      {[
+        { pos: [-5.5, 8.1, -5.0], rot: [0.18, 0.4, -0.15] },
+        { pos: [5.5, 8.1, -5.0], rot: [0.18, -0.4, 0.15] },
+        { pos: [-6.0, 8.0, 2.5], rot: [-0.15, 0.9, -0.1] },
+        { pos: [6.0, 8.0, 2.5], rot: [-0.15, -0.9, 0.1] },
+        { pos: [0, 8.2, 5.2], rot: [-0.2, 0, 0] },
+      ].map((sail, idx) => (
+        <mesh key={idx} position={sail.pos as [number, number, number]} rotation={sail.rot as [number, number, number]}>
+          <coneGeometry args={[3.8, 0.15, 3]} />
+          <meshStandardMaterial color="#dbeafe" emissive="#1d4ed8" emissiveIntensity={0.28} roughness={0.6} />
+        </mesh>
+      ))}
+
+      {/* Spinning disco ball + sweeping light beams */}
+      <group ref={discoRef} position={[0, 5.9, -1.8]}>
+        <mesh>
+          <icosahedronGeometry args={[0.52, 1]} />
+          <meshStandardMaterial color="#ffffff" metalness={0.9} roughness={0.1} flatShading />
+        </mesh>
+        <mesh position={[-2.2, -2.6, 0]} rotation={[0, 0, -0.68]}>
+          <coneGeometry args={[1.4, 6.2, 10, 1, true]} />
+          <meshBasicMaterial color="#00e5ff" transparent opacity={0.11} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+        <mesh position={[2.2, -2.6, 0]} rotation={[0, 0, 0.68]}>
+          <coneGeometry args={[1.4, 6.2, 10, 1, true]} />
+          <meshBasicMaterial color="#3b82f6" transparent opacity={0.11} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      </group>
+
+      {/* Main curved stage / DJ booth in the back */}
+      <group position={[0, 0, -8.5]}>
+        <ToonBox args={[10.2, 1.45, 3.2]} position={[0, 0.72, 0]} color="#0f172a" outline={false} />
+        {/* Bright horizontal cyan LED strip */}
+        <mesh position={[0, 1.38, 1.63]}>
+          <boxGeometry args={[10.3, 0.16, 0.08]} />
+          <meshBasicMaterial color="#00e5ff" />
+        </mesh>
+        {/* Upper white backdrop wall with backlit halo */}
+        <mesh position={[0, 4.1, -1.4]}>
+          <boxGeometry args={[11.2, 5.2, 0.2]} />
+          <meshStandardMaterial color="#0f1c3f" emissive="#1d4ed8" emissiveIntensity={0.35} />
+        </mesh>
+        {/* DJ decks & DJ */}
+        <ToonBox args={[3.2, 0.45, 1.0]} position={[0, 1.68, 0.4]} color="#090d1a" />
         <StylizedCharacter
-          position={[0, 0.1, -0.55]}
-          shirtColor="#100a1c"
+          position={[0, 1.45, -0.3]}
+          shirtColor="#111827"
           skinColor="#e0ac69"
-          hairColor="#090712"
+          hairColor="#09090b"
           bobSpeed={5.8}
           bobAmount={0.07}
+          handsUp
         />
       </group>
 
-      {/* Giant speaker stacks */}
-      {[-3.1, 3.1].map((x, idx) => (
-        <group key={x} position={[x, 0, -3.4]}>
-          <ToonBox args={[1.1, 2.5, 0.9]} position={[0, 1.25, 0]} color="#120d1c" />
-          <ToonCylinder
-            args={[0.34, 0.34, 0.08, 12]}
-            position={[0, 1.75, 0.47]}
-            rotation={[Math.PI / 2, 0, 0]}
-            color={idx === 0 ? '#ff006e' : '#38e8ff'}
-            emissive={idx === 0 ? '#ff006e' : '#38e8ff'}
-            emissiveIntensity={0.85}
-          />
-          <ToonCylinder
-            args={[0.34, 0.34, 0.08, 12]}
-            position={[0, 0.78, 0.47]}
-            rotation={[Math.PI / 2, 0, 0]}
-            color="#9b5de5"
-            emissive="#9b5de5"
-            emissiveIntensity={0.6}
-          />
-        </group>
-      ))}
-
-      {/* Animated equalizer bars on back wall */}
-      {Array.from({ length: 7 }).map((_, i) => {
-        const x = (i - 3) * 0.42;
-        const color = i % 2 === 0 ? '#ff006e' : '#38e8ff';
+      {/* Animated equalizer bars above DJ */}
+      {Array.from({ length: 11 }).map((_, i) => {
+        const x = (i - 5) * 0.65;
+        const color = i % 2 === 0 ? '#00e5ff' : '#a855f7';
         return (
           <mesh
             key={i}
             ref={(el) => {
               eqRefs.current[i] = el;
             }}
-            position={[x, 2.0, -4.42]}
+            position={[x, 3.2, -9.75]}
           >
-            <boxGeometry args={[0.26, 0.45, 0.08]} />
+            <boxGeometry args={[0.38, 0.6, 0.08]} />
             <meshBasicMaterial color={color} />
           </mesh>
         );
       })}
 
-      {/* Neon side wall strips */}
-      <ToonBox args={[0.08, 0.14, 7.2]} position={[-5.1, 2.7, -0.4]} color="#ff006e" emissive="#ff006e" emissiveIntensity={1.5} />
-      <ToonBox args={[0.08, 0.14, 7.2]} position={[5.1, 2.7, -0.4]} color="#38e8ff" emissive="#38e8ff" emissiveIntensity={1.5} />
+      {/* Giant speaker stacks */}
+      {[-5.9, 5.9].map((x) => (
+        <group key={x} position={[x, 0, -7.0]}>
+          <mesh position={[0, 2.2, 0]}>
+            <boxGeometry args={[1.35, 4.4, 1.4]} />
+            <meshStandardMaterial color="#0b0f1c" roughness={0.6} />
+          </mesh>
+          <mesh position={[0, 3.2, 0.72]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.45, 0.45, 0.06, 16]} />
+            <meshBasicMaterial color="#00e5ff" />
+          </mesh>
+          <mesh position={[0, 1.4, 0.72]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.45, 0.45, 0.06, 16]} />
+            <meshBasicMaterial color="#2563eb" />
+          </mesh>
+        </group>
+      ))}
 
-      {/* Background club crowd */}
-      <StylizedCharacter position={[-2.9, 0, -1.8]} rotationY={0.4} shirtColor="#241638" skinColor="#2c1d42" hairColor="#0d0817" bobSpeed={4.8} bobAmount={0.09} phaseOffset={0.4} />
-      <StylizedCharacter position={[2.8, 0, -1.9]} rotationY={-0.5} shirtColor="#1e1836" skinColor="#292145" hairColor="#0d0817" bobSpeed={5.1} bobAmount={0.1} phaseOffset={1.7} />
+      {/* Right elevated 2nd-floor VIP balcony with backlit neon wall (from reference photos) */}
+      <group position={[9.0, 0, -1.2]}>
+        {/* Support structure */}
+        <mesh position={[0, 1.8, 0]}>
+          <boxGeometry args={[3.2, 3.6, 9.8]} />
+          <meshStandardMaterial color="#0b1120" roughness={0.5} />
+        </mesh>
+        {/* Glowing green/cyan lower accent under balcony */}
+        <mesh position={[-1.63, 2.2, 0]}>
+          <boxGeometry args={[0.06, 0.35, 9.6]} />
+          <meshBasicMaterial color="#10b981" />
+        </mesh>
+        {/* Balcony glowing cyan edge */}
+        <mesh position={[-1.64, 3.62, 0]}>
+          <boxGeometry args={[0.1, 0.14, 9.9]} />
+          <meshBasicMaterial color="#00e5ff" />
+        </mesh>
+        {/* Railing */}
+        <mesh position={[-1.55, 4.55, 0]}>
+          <boxGeometry args={[0.06, 0.08, 9.8]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.2} />
+        </mesh>
+        {/* Backlit color-shifting wall behind VIP crowd */}
+        <mesh position={[1.55, 5.8, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[9.8, 4.4]} />
+          <meshBasicMaterial ref={vipWallRef} color="#00e5ff" />
+        </mesh>
+      </group>
+
+      {/* Left long glowing cyan bar structure */}
+      <group position={[-8.8, 0, -1.5]}>
+        <mesh position={[0, 0.65, 0]}>
+          <boxGeometry args={[3.2, 1.3, 7.8]} />
+          <meshStandardMaterial color="#111827" roughness={0.4} />
+        </mesh>
+        <mesh position={[1.63, 1.18, 0]}>
+          <boxGeometry args={[0.08, 0.14, 7.9]} />
+          <meshBasicMaterial color="#00e5ff" />
+        </mesh>
+        <mesh position={[0, 3.8, 0]}>
+          <boxGeometry args={[3.2, 0.5, 8.0]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+        <mesh position={[1.62, 3.6, 0]}>
+          <boxGeometry args={[0.08, 0.12, 8.0]} />
+          <meshBasicMaterial color="#00e5ff" />
+        </mesh>
+        {/* Green SALIDA sign */}
+        <mesh position={[1.62, 3.2, 4.4]}>
+          <boxGeometry args={[0.1, 0.34, 0.72]} />
+          <meshBasicMaterial color="#22c55e" />
+        </mesh>
+      </group>
+
+      {/* Entrance glass-floor illuminated walkway (from reference photos) */}
+      <group position={[0, 0.02, 7.2]}>
+        {[-1.5, 0, 1.5].map((x) => (
+          <mesh key={x} position={[x, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[1.15, 5.2]} />
+            <meshBasicMaterial color="#00e5ff" transparent opacity={0.28} />
+          </mesh>
+        ))}
+        {/* Railing pillars */}
+        <mesh position={[-2.8, 1.8, -2.3]}>
+          <boxGeometry args={[0.45, 3.6, 0.45]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.4} />
+        </mesh>
+        <mesh position={[2.8, 1.8, -2.3]}>
+          <boxGeometry args={[0.45, 3.6, 0.45]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.4} />
+        </mesh>
+      </group>
+
+      {/* Huge diverse crowd (ground floor + VIP balcony) */}
+      {CROWD_MEMBERS.map((person, idx) => (
+        <StylizedCharacter
+          key={idx}
+          position={person.pos}
+          rotationY={person.rotY}
+          shirtColor={person.shirt}
+          jacketColor={person.jacket}
+          pantsColor={person.pants}
+          skinColor={person.skin}
+          hairColor={person.hair}
+          hairStyle={person.hairStyle}
+          bobSpeed={4.6 + (idx % 5) * 0.35}
+          bobAmount={0.08}
+          phaseOffset={idx * 0.7}
+          handsUp={person.handsUp}
+        />
+      ))}
 
       {/* Player's friends dancing */}
       <FriendGroup
         count={friends}
         dancing
         spots={[
-          { pos: [-1.4, 0, -1.1], rotY: 0.4 },
-          { pos: [1.4, 0, -1.2], rotY: -0.4 },
-          { pos: [-0.2, 0, -2.0], rotY: 0 },
-          { pos: [-2.2, 0, -0.3], rotY: 0.7 },
-          { pos: [2.2, 0, -0.4], rotY: -0.7 },
+          { pos: [-1.4, 0, -1.6], rotY: 0.4 },
+          { pos: [1.5, 0, -1.8], rotY: -0.4 },
+          { pos: [-0.2, 0, -3.2], rotY: 0 },
+          { pos: [-2.2, 0, 0.1], rotY: 0.7 },
+          { pos: [2.2, 0, -0.2], rotY: -0.7 },
         ]}
       />
     </group>

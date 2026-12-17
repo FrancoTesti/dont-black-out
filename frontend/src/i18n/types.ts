@@ -81,6 +81,21 @@ export interface TranslationDictionary {
       objUrgentWater: string;
       objUrgentRestroom: string;
       objUrgentEnergy: string;
+      mixerLabel: string;
+      mixerSub: string;
+      sipHint: string;
+      sipsLeft: string;
+      finishDrinkFirst: string;
+    };
+    mixer: {
+      title: string;
+      sipsLabel: string;
+      grabCta: string;
+      pureMixer: string;
+      levelLight: string;
+      levelMedium: string;
+      levelHeavy: string;
+      levelNeat: string;
     };
     stats: {
       alcohol: string;

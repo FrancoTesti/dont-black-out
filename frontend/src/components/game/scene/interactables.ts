@@ -2,13 +2,18 @@ import type { GameZone, RunActionView, RunView } from '@/types/api';
 
 export type Vec3 = [number, number, number];
 
+export interface Aabb {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export type InteractableVisual =
   | 'door'
   | 'club-door'
+  | 'mixer'
   | 'water'
-  | 'beer'
-  | 'strong-drink'
-  | 'energy-drink'
   | 'food'
   | 'dance'
   | 'chat'
@@ -25,20 +30,97 @@ export interface ZoneBounds {
 }
 
 export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
-  living_room: { minX: -3.7, maxX: 3.7, minZ: -3.1, maxZ: 3.2, spawn: [0, 0, 2.3] },
-  kitchen: { minX: -3.3, maxX: 3.3, minZ: -2.9, maxZ: 3.0, spawn: [0, 0, 2.2] },
-  pregame_restroom: { minX: -2.4, maxX: 2.4, minZ: -2.1, maxZ: 2.4, spawn: [0, 0, 1.6] },
-  pregame_patio: { minX: -3.8, maxX: 3.8, minZ: -3.2, maxZ: 3.2, spawn: [0, 0, 2.3] },
-  dance_floor: { minX: -4.4, maxX: 4.4, minZ: -3.4, maxZ: 3.8, spawn: [0, 0, 2.8] },
-  bar: { minX: -3.8, maxX: 3.8, minZ: -2.6, maxZ: 3.1, spawn: [0, 0, 2.2] },
-  club_restroom: { minX: -2.9, maxX: 2.7, minZ: -2.2, maxZ: 2.6, spawn: [0, 0, 1.8] },
-  club_patio: { minX: -4.0, maxX: 4.0, minZ: -3.1, maxZ: 3.2, spawn: [0, 0, 2.3] },
-  food_stand: { minX: -3.7, maxX: 3.7, minZ: -2.1, maxZ: 3.1, spawn: [0, 0, 2.2] },
+  living_room: { minX: -4.0, maxX: 4.0, minZ: -3.5, maxZ: 3.5, spawn: [0, 0, 2.5] },
+  kitchen: { minX: -3.6, maxX: 3.6, minZ: -3.3, maxZ: 3.3, spawn: [0, 0, 2.3] },
+  pregame_restroom: { minX: -2.6, maxX: 2.6, minZ: -2.6, maxZ: 2.6, spawn: [0, 0, 1.7] },
+  pregame_patio: { minX: -4.1, maxX: 4.1, minZ: -3.6, maxZ: 3.6, spawn: [0, 0, 2.4] },
+  dance_floor: { minX: -10.2, maxX: 10.2, minZ: -10.2, maxZ: 10.2, spawn: [0, 0, 7.6] },
+  bar: { minX: -4.1, maxX: 4.1, minZ: -3.2, maxZ: 3.4, spawn: [0, 0, 2.3] },
+  club_restroom: { minX: -3.2, maxX: 3.0, minZ: -2.8, maxZ: 2.9, spawn: [0, 0, 1.9] },
+  club_patio: { minX: -4.3, maxX: 4.3, minZ: -3.6, maxZ: 3.6, spawn: [0, 0, 2.4] },
+  food_stand: { minX: -4.0, maxX: 4.0, minZ: -3.3, maxZ: 3.4, spawn: [0, 0, 2.3] },
+};
+
+/**
+ * Solid furniture/structure AABBs per room so the player cannot walk through objects.
+ */
+export const ZONE_OBSTACLES: Record<GameZone, Aabb[]> = {
+  living_room: [
+    // Couch
+    { minX: -2.35, maxX: 0.55, minZ: -3.1, maxZ: -2.05 },
+    // Coffee table
+    { minX: -1.4, maxX: 0.6, minZ: -1.42, maxZ: -0.38 },
+    // TV console + speakers
+    { minX: 0.9, maxX: 3.5, minZ: -3.5, maxZ: -2.1 },
+    // Standing lamp
+    { minX: -3.65, maxX: -2.95, minZ: -3.05, maxZ: -2.35 },
+    // Potted plant
+    { minX: -3.85, maxX: -3.15, minZ: -0.75, maxZ: -0.05 },
+  ],
+  kitchen: [
+    // Fridge
+    { minX: -3.12, maxX: -1.88, minZ: -3.45, maxZ: -2.35 },
+    // Back counter
+    { minX: -1.65, maxX: 2.85, minZ: -3.5, maxZ: -2.48 },
+    // Center island
+    { minX: -1.02, maxX: 1.22, minZ: -1.35, maxZ: -0.25 },
+  ],
+  pregame_restroom: [
+    // Vanity
+    { minX: -1.02, maxX: 1.02, minZ: -2.95, maxZ: -2.08 },
+    // Toilet
+    { minX: 1.55, maxX: 2.25, minZ: -2.8, maxZ: -1.9 },
+    // Plant
+    { minX: -2.55, maxX: -1.85, minZ: -2.65, maxZ: -1.95 },
+  ],
+  pregame_patio: [
+    // Table + chairs
+    { minX: -1.45, maxX: 1.45, minZ: -2.3, maxZ: -0.9 },
+    // Plants
+    { minX: -3.75, maxX: -3.05, minZ: -3.15, maxZ: -2.45 },
+    { minX: 2.95, maxX: 3.65, minZ: -3.25, maxZ: -2.55 },
+  ],
+  dance_floor: [
+    // Main curved DJ / VIP stage in back
+    { minX: -5.2, maxX: 5.2, minZ: -10.5, maxZ: -6.8 },
+    // Left VIP bar structure
+    { minX: -10.5, maxX: -7.1, minZ: -5.5, maxZ: 2.5 },
+    // Right balcony support columns
+    { minX: 7.4, maxX: 10.5, minZ: -6.2, maxZ: 3.8 },
+    // Giant speaker towers
+    { minX: -6.6, maxX: -5.2, minZ: -7.8, maxZ: -6.2 },
+    { minX: 5.2, maxX: 6.6, minZ: -7.8, maxZ: -6.2 },
+    // Entrance glass-floor walkway railing pillars
+    { minX: -3.2, maxX: -2.4, minZ: 4.5, maxZ: 5.3 },
+    { minX: 2.4, maxX: 3.2, minZ: 4.5, maxZ: 5.3 },
+  ],
+  bar: [
+    // Long bar counter
+    { minX: -3.05, maxX: 3.05, minZ: -2.4, maxZ: -1.2 },
+  ],
+  club_restroom: [
+    // Stalls
+    { minX: -2.75, maxX: 2.05, minZ: -3.1, maxZ: -2.7 },
+    // Right sink counter
+    { minX: 2.4, maxX: 3.2, minZ: -2.05, maxZ: 0.25 },
+  ],
+  club_patio: [
+    // Bench
+    { minX: -1.65, maxX: 1.65, minZ: -2.98, maxZ: -2.02 },
+    // Glow cube table
+    { minX: -0.48, maxX: 0.48, minZ: -1.68, maxZ: -0.72 },
+  ],
+  food_stand: [
+    // Food stand kiosk
+    { minX: -1.95, maxX: 1.95, minZ: -3.35, maxZ: -1.65 },
+    // High-top table
+    { minX: -2.98, maxX: -1.82, minZ: -1.28, maxZ: -0.12 },
+  ],
 };
 
 interface SpotTemplate {
   id: string;
-  kind: 'action' | 'zone' | 'club';
+  kind: 'action' | 'zone' | 'club' | 'mixer';
   targetCode: string;
   position: Vec3;
   rotationY?: number;
@@ -49,68 +131,82 @@ interface SpotTemplate {
 
 const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
   living_room: [
-    { id: 'lr-dance', kind: 'action', targetCode: 'dance', position: [1.5, 0.05, -0.3], visual: 'dance', color: '#ff3e7f', reach: 2.9 },
-    { id: 'lr-chat', kind: 'action', targetCode: 'socialize', position: [-1.4, 1.0, -1.6], visual: 'chat', color: '#35e08a', reach: 3.0 },
-    { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 0.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
+    // Coffee table: fernet + coca drink mixer!
+    { id: 'lr-mixer', kind: 'mixer', targetCode: 'mixer', position: [0.22, 0.56, -0.85], visual: 'mixer', color: '#ffd166', reach: 2.7 },
+    // Pizza on coffee table
+    { id: 'lr-food', kind: 'action', targetCode: 'street-food', position: [-0.82, 0.56, -0.85], visual: 'food', color: '#f4a261', reach: 2.7 },
+    // Dance & chat
+    { id: 'lr-dance', kind: 'action', targetCode: 'dance', position: [1.9, 0.05, -0.2], visual: 'dance', color: '#ff3e7f', reach: 3.0 },
+    { id: 'lr-chat', kind: 'action', targetCode: 'socialize', position: [-2.1, 1.1, -0.6], visual: 'chat', color: '#35e08a', reach: 3.0 },
+    // Doors
+    { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 1.1], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'lr-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [-4.32, 0, -1.7], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
-    { id: 'lr-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [4.32, 0, 0.8], rotationY: -Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
-    { id: 'lr-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.1 },
+    { id: 'lr-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [4.32, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
+    { id: 'lr-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.2 },
   ],
   kitchen: [
-    { id: 'k-water', kind: 'action', targetCode: 'water', position: [0.5, 1.08, -2.55], visual: 'water', color: '#38e8ff', reach: 2.7 },
-    { id: 'k-beer', kind: 'action', targetCode: 'beer', position: [-0.8, 1.08, -2.55], visual: 'beer', color: '#ffd166', reach: 2.7 },
-    { id: 'k-strong', kind: 'action', targetCode: 'strong-drink', position: [-2.0, 1.08, -2.4], visual: 'strong-drink', color: '#ff3e7f', reach: 2.7 },
-    { id: 'k-energy', kind: 'action', targetCode: 'energy-drink', position: [1.75, 1.08, -2.55], visual: 'energy-drink', color: '#35e08a', reach: 2.7 },
-    { id: 'k-food', kind: 'action', targetCode: 'street-food', position: [0.1, 1.02, -0.8], visual: 'food', color: '#f4a261', reach: 2.8 },
-    { id: 'k-to-living', kind: 'zone', targetCode: 'living_room', position: [3.92, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
-    { id: 'k-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [-3.92, 0, 0.9], rotationY: Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
+    // Drink mixing station on counter (bottles of fernet, vodka, wine, coca)
+    { id: 'k-mixer', kind: 'mixer', targetCode: 'mixer', position: [-0.6, 1.06, -2.85], visual: 'mixer', color: '#ffd166', reach: 2.8 },
+    // Water tap
+    { id: 'k-water', kind: 'action', targetCode: 'water', position: [1.0, 1.06, -2.85], visual: 'water', color: '#38e8ff', reach: 2.8 },
+    // Food on island
+    { id: 'k-food', kind: 'action', targetCode: 'street-food', position: [0.1, 1.0, -0.8], visual: 'food', color: '#f4a261', reach: 2.8 },
+    // Doors
+    { id: 'k-to-living', kind: 'zone', targetCode: 'living_room', position: [3.92, 0, 1.0], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
+    { id: 'k-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [-3.92, 0, 1.0], rotationY: Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
     { id: 'k-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [0, 0, 3.62], rotationY: Math.PI, visual: 'door', color: '#8ecae6', reach: 3.0 },
   ],
   pregame_restroom: [
-    { id: 'pr-use', kind: 'action', targetCode: 'restroom', position: [1.7, 0.7, -1.9], visual: 'restroom', color: '#8ecae6', reach: 3.0 },
+    { id: 'pr-use', kind: 'action', targetCode: 'restroom', position: [1.85, 0.7, -1.7], visual: 'restroom', color: '#8ecae6', reach: 3.0 },
     { id: 'pr-to-living', kind: 'zone', targetCode: 'living_room', position: [0, 0, 2.92], rotationY: Math.PI, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'pr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-2.92, 0, 0.4], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
   ],
   pregame_patio: [
-    { id: 'pp-air', kind: 'action', targetCode: 'fresh-air', position: [-1.8, 0.9, -2.5], visual: 'air', color: '#6fffe9', reach: 3.0 },
-    { id: 'pp-chat', kind: 'action', targetCode: 'socialize', position: [1.1, 0.9, -1.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
+    { id: 'pp-air', kind: 'action', targetCode: 'fresh-air', position: [-2.2, 0.9, -2.5], visual: 'air', color: '#6fffe9', reach: 3.0 },
+    { id: 'pp-chat', kind: 'action', targetCode: 'socialize', position: [1.6, 0.9, -1.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
     { id: 'pp-to-living', kind: 'zone', targetCode: 'living_room', position: [-4.42, 0, 0.6], rotationY: Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'pp-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [4.42, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'pp-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.1 },
   ],
   dance_floor: [
-    { id: 'df-dance', kind: 'action', targetCode: 'dance', position: [0, 0.05, -0.8], visual: 'dance', color: '#ff006e', reach: 3.2 },
-    { id: 'df-to-bar', kind: 'zone', targetCode: 'bar', position: [-5.08, 0, 0.6], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.2 },
-    { id: 'df-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-5.08, 0, -2.0], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.2 },
-    { id: 'df-to-patio', kind: 'zone', targetCode: 'club_patio', position: [5.08, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#6fffe9', reach: 3.2 },
-    { id: 'df-to-food', kind: 'zone', targetCode: 'food_stand', position: [0, 0, 4.42], rotationY: Math.PI, visual: 'door', color: '#ff9f1c', reach: 3.2 },
+    // Center dance spot
+    { id: 'df-dance', kind: 'action', targetCode: 'dance', position: [0, 0.05, -2.2], visual: 'dance', color: '#38e8ff', reach: 3.6 },
+    // Multiple chat spots across the giant crowd!
+    { id: 'df-chat-1', kind: 'action', targetCode: 'socialize', position: [-3.4, 1.2, -3.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
+    { id: 'df-chat-2', kind: 'action', targetCode: 'socialize', position: [3.6, 1.2, -2.8], visual: 'chat', color: '#ff3e7f', reach: 3.0 },
+    { id: 'df-chat-3', kind: 'action', targetCode: 'socialize', position: [-2.8, 1.2, 1.8], visual: 'chat', color: '#ffd166', reach: 3.0 },
+    { id: 'df-chat-4', kind: 'action', targetCode: 'socialize', position: [3.2, 1.2, 2.2], visual: 'chat', color: '#9b5de5', reach: 3.0 },
+    // Doors around the giant club
+    { id: 'df-to-bar', kind: 'zone', targetCode: 'bar', position: [-10.8, 0, 5.8], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.6 },
+    { id: 'df-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-10.8, 0, -7.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.6 },
+    { id: 'df-to-patio', kind: 'zone', targetCode: 'club_patio', position: [10.8, 0, 6.2], rotationY: -Math.PI / 2, visual: 'door', color: '#6fffe9', reach: 3.6 },
+    { id: 'df-to-food', kind: 'zone', targetCode: 'food_stand', position: [0, 0, 10.8], rotationY: Math.PI, visual: 'door', color: '#ff9f1c', reach: 3.6 },
   ],
   bar: [
-    { id: 'b-beer', kind: 'action', targetCode: 'beer', position: [-1.8, 1.2, -1.25], visual: 'beer', color: '#ffd166', reach: 2.8 },
-    { id: 'b-strong', kind: 'action', targetCode: 'strong-drink', position: [-0.6, 1.2, -1.25], visual: 'strong-drink', color: '#ff006e', reach: 2.8 },
-    { id: 'b-water', kind: 'action', targetCode: 'water', position: [0.6, 1.2, -1.25], visual: 'water', color: '#38e8ff', reach: 2.8 },
-    { id: 'b-energy', kind: 'action', targetCode: 'energy-drink', position: [1.8, 1.2, -1.25], visual: 'energy-drink', color: '#35e08a', reach: 2.8 },
+    // Main club drink mixer bar
+    { id: 'b-mixer', kind: 'mixer', targetCode: 'mixer', position: [-0.8, 1.2, -1.65], visual: 'mixer', color: '#ffd166', reach: 3.0 },
+    { id: 'b-water', kind: 'action', targetCode: 'water', position: [1.4, 1.2, -1.65], visual: 'water', color: '#38e8ff', reach: 3.0 },
     { id: 'b-chat', kind: 'action', targetCode: 'socialize', position: [2.8, 1.0, 0.2], visual: 'chat', color: '#35e08a', reach: 3.0 },
-    { id: 'b-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [4.42, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#ff006e', reach: 3.0 },
-    { id: 'b-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-4.42, 0, 0.9], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
+    { id: 'b-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [4.42, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
+    { id: 'b-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-4.42, 0, 0.9], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
     { id: 'b-to-food', kind: 'zone', targetCode: 'food_stand', position: [0, 0, 3.72], rotationY: Math.PI, visual: 'door', color: '#ff9f1c', reach: 3.0 },
   ],
   club_restroom: [
     { id: 'cr-use', kind: 'action', targetCode: 'restroom', position: [-0.35, 1.0, -2.5], visual: 'restroom', color: '#38e8ff', reach: 3.0 },
-    { id: 'cr-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [0, 0, 3.22], rotationY: Math.PI, visual: 'door', color: '#ff006e', reach: 3.0 },
+    { id: 'cr-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [0, 0, 3.22], rotationY: Math.PI, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'cr-to-bar', kind: 'zone', targetCode: 'bar', position: [-3.52, 0, 0.8], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.0 },
   ],
   club_patio: [
     { id: 'cp-air', kind: 'action', targetCode: 'fresh-air', position: [-1.8, 0.9, -2.1], visual: 'air', color: '#6fffe9', reach: 3.0 },
     { id: 'cp-chat', kind: 'action', targetCode: 'socialize', position: [1.6, 0.9, -1.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
-    { id: 'cp-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [-4.62, 0, -1.8], rotationY: Math.PI / 2, visual: 'door', color: '#ff006e', reach: 3.1 },
+    { id: 'cp-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [-4.62, 0, -1.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.1 },
     { id: 'cp-to-food', kind: 'zone', targetCode: 'food_stand', position: [4.62, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#ff9f1c', reach: 3.0 },
     { id: 'cp-to-bar', kind: 'zone', targetCode: 'bar', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'door', color: '#ffbe0b', reach: 3.0 },
   ],
   food_stand: [
     { id: 'fs-food', kind: 'action', targetCode: 'street-food', position: [-0.6, 1.18, -1.7], visual: 'food', color: '#ff9f1c', reach: 2.9 },
     { id: 'fs-water', kind: 'action', targetCode: 'water', position: [0.8, 1.18, -1.7], visual: 'water', color: '#38e8ff', reach: 2.9 },
-    { id: 'fs-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'door', color: '#ff006e', reach: 3.0 },
+    { id: 'fs-to-dance', kind: 'zone', targetCode: 'dance_floor', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'fs-to-bar', kind: 'zone', targetCode: 'bar', position: [-4.32, 0, 0.8], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.0 },
     { id: 'fs-to-patio', kind: 'zone', targetCode: 'club_patio', position: [4.32, 0, 0.8], rotationY: -Math.PI / 2, visual: 'door', color: '#6fffe9', reach: 3.0 },
   ],
@@ -125,13 +221,29 @@ export interface ResolvedInteractable extends SpotTemplate {
 
 export function resolveZoneInteractables(
   run: RunView,
-  labels: { goToClub: string; goToPrefix: string; free: string; minutes: string },
+  labels: {
+    goToClub: string;
+    goToPrefix: string;
+    mixerLabel: string;
+    mixerSub: string;
+    free: string;
+    minutes: string;
+  },
 ): ResolvedInteractable[] {
   const templates = ZONE_SPOTS[run.zone] ?? [];
   const resolved: ResolvedInteractable[] = [];
+  const hasDrinks = run.availableActions.some((a) => a.isDrink);
 
   for (const spot of templates) {
-    if (spot.kind === 'action') {
+    if (spot.kind === 'mixer') {
+      if (!hasDrinks) continue;
+      resolved.push({
+        ...spot,
+        label: labels.mixerLabel,
+        subtitle: labels.mixerSub,
+        disabled: false,
+      });
+    } else if (spot.kind === 'action') {
       const action = run.availableActions.find((a) => a.code === spot.targetCode);
       if (!action) continue;
       const costText = action.cost > 0 ? `$${action.cost}` : labels.free;

@@ -9,6 +9,7 @@ import {
   FoodStandScene,
 } from './ClubZones';
 import { FirstPersonController } from './FirstPersonController';
+import { FirstPersonHand, type HandAnimation, type HeldDrink } from './FirstPersonHand';
 import type { ResolvedInteractable } from './interactables';
 import { InteractableWorld } from './InteractableWorld';
 import {
@@ -86,6 +87,8 @@ interface SceneCanvasProps {
   frozen: boolean;
   interactables: ResolvedInteractable[];
   focusedId: string | null;
+  heldDrink: HeldDrink | null;
+  handAnimation: HandAnimation | null;
   onFocusChange: (item: ResolvedInteractable | null) => void;
 }
 
@@ -97,19 +100,22 @@ export function SceneCanvas({
   frozen,
   interactables,
   focusedId,
+  heldDrink,
+  handAnimation,
   onFocusChange,
 }: SceneCanvasProps) {
   const atmosphere = ZONE_ATMOSPHERE[zone];
+  const fogFar = zone === 'dance_floor' ? 29 : 17;
 
   return (
     <WebGLErrorBoundary fallbackBg={atmosphere.bg}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ fov: 68, near: 0.1, far: 40, position: [0, 1.6, 2.3] }}
+        camera={{ fov: 68, near: 0.05, far: 48, position: [0, 1.6, 2.5] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <color attach="background" args={[atmosphere.bg]} />
-        <fog attach="fog" args={[atmosphere.fog, 6, 17]} />
+        <fog attach="fog" args={[atmosphere.fog, 6, fogFar]} />
         <FirstPersonController
           zone={zone}
           alcohol={alcohol}
@@ -118,6 +124,7 @@ export function SceneCanvas({
           interactables={interactables}
           onFocusChange={onFocusChange}
         />
+        <FirstPersonHand heldDrink={heldDrink} animation={handAnimation} />
         <ZoneWorld key={zone} zone={zone} friends={friends} />
         <InteractableWorld items={interactables} focusedId={focusedId} />
       </Canvas>

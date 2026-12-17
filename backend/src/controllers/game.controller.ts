@@ -69,13 +69,15 @@ export class GameController {
   performAction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const runId = runIdParamSchema.parse(req.params.id);
-      const { consumableCode } = actionSchema.parse(req.body);
+      const { consumableCode, mixRatio, pace } = actionSchema.parse(req.body);
       const locale = resolveRequestLocale(req);
       const run = await this.gameService.performAction(
         runId,
         consumableCode,
         readCaller(req),
         locale,
+        mixRatio,
+        pace,
       );
       res.json({ run });
     } catch (err) {

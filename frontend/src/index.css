@@ -1339,3 +1339,247 @@ a {
     font-size: 0.72rem;
   }
 }
+
+/* Held drink badge */
+.fps-held-drink {
+  position: absolute;
+  right: 1.4rem;
+  bottom: 6.2rem;
+  background: rgba(10, 8, 18, 0.78);
+  border: 2px solid var(--accent-alt);
+  border-radius: 12px;
+  padding: 0.55rem 0.85rem;
+  min-width: 210px;
+  backdrop-filter: blur(4px);
+}
+
+.fps-held-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  margin-bottom: 0.3rem;
+}
+
+.fps-held-head span {
+  color: var(--accent-alt);
+  font-weight: 800;
+}
+
+.fps-sip-pips {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.25rem;
+}
+
+.sip-pip {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(0, 0, 0, 0.7);
+}
+
+.sip-pip.is-full {
+  background: var(--accent-alt);
+}
+
+.fps-held-drink small {
+  font-size: 0.68rem;
+  color: rgba(225, 220, 245, 0.78);
+}
+
+/* Drink Mixer Modal */
+.mixer-card {
+  background: var(--surface);
+  border: 3px solid #000;
+  box-shadow: 8px 8px 0 #000;
+  border-radius: 18px;
+  padding: 1.35rem 1.6rem;
+  max-width: 540px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.mixer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mixer-head h2 {
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  color: var(--accent-alt);
+}
+
+.mixer-close {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.mixer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0.5rem;
+}
+
+.mixer-drink-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.55rem 0.45rem;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 2px solid var(--surface-border);
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.mixer-drink-btn.is-selected {
+  border-color: var(--accent-alt);
+  box-shadow: 0 0 0 2px rgba(56, 232, 255, 0.25);
+}
+
+.mixer-drink-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mixer-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.mixer-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid var(--surface-border);
+}
+
+.mixer-glass {
+  position: relative;
+  width: 68px;
+  height: 112px;
+  flex-shrink: 0;
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mixer-glass-liquid {
+  width: 100%;
+  transition: background 0.15s ease;
+}
+
+.mixer-glass-foam {
+  position: absolute;
+  top: 10%;
+  left: 0;
+  right: 0;
+  height: 12px;
+  opacity: 0.9;
+}
+
+.mixer-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mixer-info h3 {
+  font-size: 1.1rem;
+}
+
+.mixer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.mixer-stats span {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.18rem 0.5rem;
+  border-radius: 6px;
+}
+
+.mixer-stats .chip-danger {
+  background: rgba(255, 59, 92, 0.25);
+  color: #ff99ac;
+}
+
+.mixer-warn {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-alt);
+}
+
+.mixer-warn.is-danger {
+  color: #ff5c70;
+}
+
+.mixer-slider-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mixer-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.mixer-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.mixer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.preset-btn {
+  padding: 0.3rem 0.55rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--surface-alt);
+  border: 1.5px solid var(--surface-border);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.preset-btn.is-active {
+  background: var(--accent);
+  border-color: #000;
+  color: #fff;
+}
+
+.mixer-confirm {
+  width: 100%;
+  font-size: 1rem;
+}

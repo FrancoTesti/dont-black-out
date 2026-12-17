@@ -7,6 +7,7 @@ import {
   moveZone,
   performAction,
   resolveEventChoice,
+  type ActionOptions,
 } from '@/services/game.service';
 import type { GameZone, RunSummary, RunView } from '@/types/api';
 
@@ -54,8 +55,15 @@ export async function handlePerformAction(
   runId: number,
   consumableCode: string,
   locale: Locale,
+  options?: ActionOptions,
 ): Promise<RunView> {
-  const { run } = await performAction(runId, consumableCode, locale, readGuestToken(runId));
+  const { run } = await performAction(
+    runId,
+    consumableCode,
+    locale,
+    readGuestToken(runId),
+    options,
+  );
   return run;
 }
 

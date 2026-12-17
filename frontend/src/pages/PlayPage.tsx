@@ -15,6 +15,7 @@ import {
   handleResolveEventChoice,
   handleStartRun,
 } from '@/handlers/game.handler';
+import type { ActionOptions } from '@/services/game.service';
 import type { ArchetypeView, GameZone, RunSummary, RunView } from '@/types/api';
 
 export function PlayPage() {
@@ -129,12 +130,12 @@ export function PlayPage() {
     }
   };
 
-  const handleActionClick = async (code: string) => {
+  const handleActionClick = async (code: string, options?: ActionOptions) => {
     if (!run || busy) return;
     setError(null);
     setBusy(true);
     try {
-      await syncRunResult(await handlePerformAction(run.id, code, locale));
+      await syncRunResult(await handlePerformAction(run.id, code, locale, options));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.errorGeneric);
     } finally {

@@ -24,16 +24,28 @@ export function goToClub(runId: number, locale: Locale, guestToken?: string) {
   });
 }
 
+export type DrinkPace = 'slow' | 'normal' | 'fast';
+
+export interface ActionOptions {
+  mixRatio?: number;
+  pace?: DrinkPace;
+}
+
 export function performAction(
   runId: number,
   consumableCode: string,
   locale: Locale,
   guestToken?: string,
+  options?: ActionOptions,
 ) {
   return api<{ run: RunView }>(
     `/runs/${runId}/action`,
     'POST',
-    { consumableCode },
+    {
+      consumableCode,
+      ...(typeof options?.mixRatio === 'number' ? { mixRatio: options.mixRatio } : {}),
+      ...(options?.pace ? { pace: options.pace } : {}),
+    },
     { locale, guestToken },
   );
 }

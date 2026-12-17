@@ -499,6 +499,8 @@ export class GameService {
     consumableCode: string,
     caller: CallerContext,
     locale: Locale,
+    mixRatio?: number,
+    pace: 'slow' | 'normal' | 'fast' = 'normal',
   ): Promise<RunView> {
     return this.getEm().transactional(async (tx) => {
       const run = await tx.findOne(
@@ -522,6 +524,66 @@ export class GameService {
         throw new HttpError(400, 'Not enough cash for this action');
       }
 
+      const MIXABLE_DRINKS: Record<string, { es: string; en: string }> = {
+        fernet: { es: 'Coca-Cola', en: 'Cola' },
+        vodka: { es: 'jugo', en: 'juice' },
+        'red-wine': { es: 'gaseosa', en: 'soda' },
+        'white-wine': { es: 'soda', en: 'soda' },
+      };
+
+      let alcoholDelta = item.alcoholDelta;
+      let hypeDelta = item.hypeDelta;
+      let bladderDelta = item.bladderDelta;
+      let energyDelta = item.energyDelta;
+      let message = resolveLocalizedText(item.name, locale);
+      const mixer = MIXABLE_DRINKS[item.code];
+
+      if (mixer && typeof mixRatio === 'number') {
+        const clamped = Math.max(0, Math.min(100, Math.round(mixRatio)));
+        const mixerPct = 100 - clamped;
+        const ratio = clamped / 100;
+        const baseName = resolveLocalizedText(item.name, locale);
+        const mixerName = mixer[locale];
+
+        if (clamped === 0) {
+          alcoholDelta = 0;
+          hypeDelta = 2;
+          bladderDelta = 14;
+          energyDelta = 6;
+          message =
+            locale === 'es'
+              ? `Te serviste solo ${mixerName} (0/100)`
+              : `Poured pure ${mixerName} (0/100)`;
+        } else {
+          const multiplier = (clamped / 40) * (1 + Math.max(0, ratio - 0.5) * 0.45);
+          alcoholDelta = Math.round(item.alcoholDelta * multiplier);
+          hypeDelta = Math.round(item.hypeDelta * (0.55 + ratio * 0.75));
+          energyDelta = item.energyDelta - (clamped >= 85 ? 8 : 0);
+
+          if (clamped === 100) {
+            message =
+              locale === 'es'
+                ? `¡Te clavaste ${baseName} 100% PURO! (+${alcoholDelta}% alcohol)`
+                : `Downed 100% NEAT ${baseName}! (+${alcoholDelta}% alcohol)`;
+          } else {
+            message =
+              locale === 'es'
+                ? `Te armaste ${baseName} ${clamped}/${mixerPct} con ${mixerName} (+${alcoholDelta}% alcohol)`
+                : `Mixed ${baseName} ${clamped}/${mixerPct} with ${mixerName} (+${alcoholDelta}% alcohol)`;
+          }
+        }
+      }
+
+      if (item.isDrink && alcoholDelta > 0) {
+        const paceMultiplier = pace === 'fast' ? 1.4 : pace === 'slow' ? 0.72 : 1;
+        alcoholDelta = Math.max(1, Math.round(alcoholDelta * paceMultiplier));
+        if (pace === 'fast') {
+          message += locale === 'es' ? ' · ¡Muy rápido! Te pegó fuerte' : ' · Too fast! Hit hard';
+        } else if (pace === 'slow') {
+          message += locale === 'es' ? ' · Despacio, bien controlado' : ' · Slow & steady';
+        }
+      }
+
       const friendRollChance = Math.min(
         0.95,
         item.friendChance > 0 ? item.friendChance + run.archetype.friendBonusChance : 0,
@@ -533,28 +595,24 @@ export class GameService {
         {
           minutes: item.minutes,
           cashDelta: -cost,
-          alcoholDelta: item.alcoholDelta,
-          hypeDelta: item.hypeDelta,
-          bladderDelta: item.bladderDelta,
-          energyDelta: item.energyDelta,
+          alcoholDelta,
+          hypeDelta,
+          bladderDelta,
+          energyDelta,
           friendsDelta: madeNewFriend ? 1 : 0,
         },
         this.getModifiers(run.archetype),
       );
       this.writeStats(run, nextStats);
-      this.logTurn(tx, run, 'consumable', item.code);
+      const logCode =
+        mixer && typeof mixRatio === 'number' ? `${item.code}:${mixRatio}` : item.code;
+      this.logTurn(tx, run, 'consumable', logCode);
 
       await this.applyEndingIfNeeded(tx, run);
       await this.rollRandomEvent(tx, run);
       await tx.flush();
 
-      return this.serializeRun(
-        tx,
-        run,
-        locale,
-        resolveLocalizedText(item.name, locale),
-        madeNewFriend,
-      );
+      return this.serializeRun(tx, run, locale, message, madeNewFriend);
     });
   }
 

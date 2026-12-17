@@ -27,6 +27,8 @@ export const moveSchema = z
 export const actionSchema = z
   .object({
     consumableCode: z.string().trim().min(1).max(40),
+    mixRatio: z.number().int().min(0).max(100).optional(),
+    pace: z.enum(['slow', 'normal', 'fast']).optional(),
   })
   .strict();
 

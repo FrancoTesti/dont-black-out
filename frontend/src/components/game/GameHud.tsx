@@ -2,15 +2,19 @@ import { Link } from 'react-router-dom';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/context/LanguageContext';
 import type { RunView } from '@/types/api';
+import type { HeldDrink } from './scene/FirstPersonHand';
 import type { ResolvedInteractable } from './scene/interactables';
 
 interface GameHudProps {
   run: RunView;
   focused: ResolvedInteractable | null;
+  heldDrink: HeldDrink | null;
   locked: boolean;
+  mixerOpen: boolean;
   busy: boolean;
   hasStarted: boolean;
   error: string | null;
+  localNotice: string | null;
   onRequestLock: () => void;
 }
 
@@ -77,16 +81,19 @@ function getObjectives(
 export function GameHud({
   run,
   focused,
+  heldDrink,
   locked,
+  mixerOpen,
   busy,
   hasStarted,
   error,
+  localNotice,
   onRequestLock,
 }: GameHudProps) {
   const { t } = useLanguage();
   const objectives = getObjectives(run, t.game.hud);
   const { alcohol, hype, bladder, energy, cash, friends, score } = run.stats;
-  const showPauseOverlay = !locked && !run.pendingEvent;
+  const showPauseOverlay = !locked && !run.pendingEvent && !mixerOpen;
 
   const meters = [
     { key: 'alcohol', label: t.game.stats.alcohol, value: alcohol, suffix: '%', color: alcohol >= 75 ? '#ff3b5c' : '#ff9f1c' },
@@ -157,9 +164,33 @@ export function GameHud({
         </div>
       )}
 
+      {/* Held drink badge (bottom-right) */}
+      {heldDrink && locked && !run.pendingEvent && (
+        <div className="fps-held-drink">
+          <div className="fps-held-head">
+            <strong>
+              {heldDrink.name}
+              {typeof heldDrink.mixRatio === 'number'
+                ? ` (${heldDrink.mixRatio}/${100 - heldDrink.mixRatio})`
+                : ''}
+            </strong>
+            <span>
+              {heldDrink.sipsLeft}/{heldDrink.totalSips} {t.game.hud.sipsLeft}
+            </span>
+          </div>
+          <div className="fps-sip-pips">
+            {Array.from({ length: heldDrink.totalSips }).map((_, i) => (
+              <span key={i} className={`sip-pip ${i < heldDrink.sipsLeft ? 'is-full' : ''}`} />
+            ))}
+          </div>
+          <small>{t.game.hud.sipHint}</small>
+        </div>
+      )}
+
       {/* Bottom: Toasts + compact Minecraft-style stat bars */}
       <div className="fps-bottom">
         {error && <p className="scene-alert">{error}</p>}
+        {localNotice && <p className="scene-caption">{localNotice}</p>}
         {alcohol >= 86 && <p className="scene-alert">{t.game.dangerWarning}</p>}
         {run.madeNewFriend && <p className="scene-toast scene-toast-friend">{t.game.newFriend}</p>}
         {run.lastMessage && <p className="scene-caption">{run.lastMessage}</p>}

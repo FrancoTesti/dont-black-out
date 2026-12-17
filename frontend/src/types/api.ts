@@ -1,6 +1,11 @@
 export type NightPhase = 'pregame' | 'club';
 
+export type NightPlan = 'pending' | 'friends' | 'solo';
+
+export type BusChoice = 'chat' | 'drink' | 'rest';
+
 export type GameZone =
+  | 'bedroom'
   | 'living_room'
   | 'kitchen'
   | 'pregame_restroom'
@@ -70,6 +75,9 @@ export interface RunView {
   phase: NightPhase;
   zone: GameZone;
   zoneLabel: string;
+  plan: NightPlan;
+  hasId: boolean;
+  hasTicket: boolean;
   clock: string;
   minuteOfNight: number;
   maxMinutes: number;

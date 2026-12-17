@@ -105,6 +105,20 @@ function InteractableItem({
         <DoorProp color={item.color} isClub={item.visual === 'club-door'} focused={focused} />
       )}
 
+      {item.visual === 'id-card' && (
+        <>
+          <ToonBox
+            args={[0.24, 0.025, 0.15]}
+            position={[0, 0.02, 0]}
+            color="#e0f2fe"
+            emissive="#38e8ff"
+            emissiveIntensity={focused ? 1.8 : 0.9}
+          />
+          <ToonBox args={[0.07, 0.03, 0.08]} position={[-0.06, 0.025, 0]} color="#1d4ed8" outline={false} />
+          <BeaconMarker y={0.48} color={item.color} focused={focused} />
+        </>
+      )}
+
       {item.visual === 'mixer' && (
         <>
           {/* Fernet dark green/black bottle */}

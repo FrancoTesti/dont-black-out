@@ -1,15 +1,18 @@
 import type { Locale } from '@/i18n/types';
 import {
+  buyTicket,
+  choosePlan,
   createRun,
   getRun,
   getRunSummary,
   goToClub,
   moveZone,
   performAction,
+  pickupId,
   resolveEventChoice,
   type ActionOptions,
 } from '@/services/game.service';
-import type { GameZone, RunSummary, RunView } from '@/types/api';
+import type { BusChoice, GameZone, RunSummary, RunView } from '@/types/api';
 
 const GUEST_TOKEN_PREFIX = 'dbo.guestToken.';
 
@@ -46,8 +49,31 @@ export async function handleMoveZone(
   return run;
 }
 
-export async function handleGoToClub(runId: number, locale: Locale): Promise<RunView> {
-  const { run } = await goToClub(runId, locale, readGuestToken(runId));
+export async function handleChoosePlan(
+  runId: number,
+  plan: 'friends' | 'solo',
+  locale: Locale,
+): Promise<RunView> {
+  const { run } = await choosePlan(runId, plan, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handlePickupId(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await pickupId(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleBuyTicket(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await buyTicket(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleGoToClub(
+  runId: number,
+  locale: Locale,
+  busChoice?: BusChoice,
+): Promise<RunView> {
+  const { run } = await goToClub(runId, locale, readGuestToken(runId), busChoice);
   return run;
 }
 

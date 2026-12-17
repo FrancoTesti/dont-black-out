@@ -2,9 +2,9 @@
 
 > **Status:** Playable MVP (Work in Progress) 🚧
 
-A browser-based, turn-based **3D POV sandbox simulator** with a _Telltale-inspired_ cel-shaded visual style and a responsible-drinking theme.
+A browser-based **first-person 3D sandbox** (free WASD movement, mouse look, on-screen objectives) with a cel-shaded visual style and a responsible-drinking theme.
 
-Start the night at **10:00 PM** at the pre-game, decide when to head to the club, move freely between 9 3D rooms, manage your stats (**Alcohol, Hype, Bladder, Energy, Cash**), build a **group of friends** who have your back, and make it to **6:00 AM** without blacking out.
+Wake up in **your bedroom at 10:00 PM**, plan the night with your friends over the phone, buy your ticket, grab your ID, decide when to head to the club, move freely between 9 3D rooms, manage your stats (**Alcohol, Hype, Bladder, Energy, Cash**), build a **group of friends** who have your back, and make it to **6:00 AM** without blacking out.
 
 ---
 
@@ -12,8 +12,12 @@ Start the night at **10:00 PM** at the pre-game, decide when to head to the club
 
 - **Free-roam turn-based sandbox:** Move freely between Pre-game and Club zones; every action advances the clock.
 - **3D POV cel-shaded scenes:** Real-time **React Three Fiber / Three.js** rooms with comic ink outlines, animated lighting (disco ball, equalizer bars, TV glow), mouse-driven POV look-around, and alcohol-driven camera sway, tilt, FOV shift, blur, and saturation effects.
+- **Bedroom start & phone:** Spawn in your bedroom, open the in-game phone (`P`) to chat with your group, pick a plan (with friends or solo), and buy a QR club ticket.
+- **Bus ride & door check:** A 3D bus cinematic where you can chat, drink or rest, followed by a bouncer checking your **ID + QR ticket** — forget one and the night is over.
+- **Realistic drinks:** Water, beer, wine, fernet, vodka and energy drinks with per-drink strength, custom mixing (e.g. fernet 30% / cola 70%) and a 3D glass in hand you sip with left click — drinking fast hits harder.
+- **Living club:** A huge dance floor with a curved RGB LED tunnel, stepped DJ stage, a big crowd and named NPCs you can click to talk to.
 - **Friends as a real mechanic:** Friends appear inside the 3D scenes, boost your Hype (`+5%` each, up to `+50%`), and step in to de-escalate conflicts when you've had too much.
-- **Multiple endings & replayability:** 4 starting archetypes, random events, and 9 unlockable endings (4 victories, 5 defeats).
+- **Multiple endings & replayability:** 4 starting archetypes, random events, and 11 unlockable endings.
 - **Guest mode + accounts:** Play instantly as a guest (with hashed `X-Guest-Token`), or sign up with JWT authentication to track unlocked endings and leaderboard scores.
 - **Global choice stats:** End-of-night summary comparing your decisions against other players.
 - **Bilingual UI (ES / EN):** Built-in Spanish and English language switcher (`frontend/src/i18n/`) with localized JSONB fields in PostgreSQL.

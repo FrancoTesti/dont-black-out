@@ -1,5 +1,5 @@
 import type { Locale } from '@/i18n/types';
-import type { GameZone, LeaderboardEntry, RunSummary, RunView } from '@/types/api';
+import type { BusChoice, GameZone, LeaderboardEntry, RunSummary, RunView } from '@/types/api';
 import { api } from './api';
 
 export function createRun(archetypeCode: string, locale: Locale) {
@@ -17,11 +17,44 @@ export function moveZone(runId: number, zone: GameZone, locale: Locale, guestTok
   return api<{ run: RunView }>(`/runs/${runId}/move`, 'POST', { zone }, { locale, guestToken });
 }
 
-export function goToClub(runId: number, locale: Locale, guestToken?: string) {
-  return api<{ run: RunView }>(`/runs/${runId}/go-to-club`, 'POST', undefined, {
+export function choosePlan(
+  runId: number,
+  plan: 'friends' | 'solo',
+  locale: Locale,
+  guestToken?: string,
+) {
+  return api<{ run: RunView }>(`/runs/${runId}/plan`, 'POST', { plan }, { locale, guestToken });
+}
+
+export function pickupId(runId: number, locale: Locale, guestToken?: string) {
+  return api<{ run: RunView }>(`/runs/${runId}/pickup-id`, 'POST', undefined, {
     locale,
     guestToken,
   });
+}
+
+export function buyTicket(runId: number, locale: Locale, guestToken?: string) {
+  return api<{ run: RunView }>(`/runs/${runId}/buy-ticket`, 'POST', undefined, {
+    locale,
+    guestToken,
+  });
+}
+
+export function goToClub(
+  runId: number,
+  locale: Locale,
+  guestToken?: string,
+  busChoice?: BusChoice,
+) {
+  return api<{ run: RunView }>(
+    `/runs/${runId}/go-to-club`,
+    'POST',
+    busChoice ? { busChoice } : {},
+    {
+      locale,
+      guestToken,
+    },
+  );
 }
 
 export type DrinkPace = 'slow' | 'normal' | 'fast';

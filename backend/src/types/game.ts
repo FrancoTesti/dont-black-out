@@ -2,7 +2,10 @@ import type { LocalizedText } from './i18n';
 
 export type NightPhase = 'pregame' | 'club';
 
+export type NightPlan = 'pending' | 'friends' | 'solo';
+
 export type GameZone =
+  | 'bedroom'
   | 'living_room'
   | 'kitchen'
   | 'pregame_restroom'

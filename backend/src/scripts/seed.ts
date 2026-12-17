@@ -424,6 +424,24 @@ const ENDINGS: EndingSeed[] = [
     },
     category: 'defeat',
   },
+  {
+    code: 'no-id',
+    title: { es: 'Sin DNI No Pasás', en: 'No ID, No Entry' },
+    description: {
+      es: 'Te tomaste el bondi con toda la onda pero dejaste el DNI en la mesa de luz. El patovica no te dejó pasar.',
+      en: 'You rode the bus all hyped up only to leave your ID on your nightstand. The bouncer turned you away.',
+    },
+    category: 'defeat',
+  },
+  {
+    code: 'no-ticket',
+    title: { es: 'Te Olvidaste la Entrada', en: 'Forgot the Ticket' },
+    description: {
+      es: 'Llegaste a la puerta sin el QR comprado en el celular. Te quedaste afuera escuchando los bajos desde la vereda.',
+      en: 'You showed up without a QR ticket on your phone. Stuck outside listening to the bass from the sidewalk.',
+    },
+    category: 'defeat',
+  },
 ];
 
 interface GameEventSeed {
@@ -780,6 +798,244 @@ const EVENTS: GameEventSeed[] = [
           en: 'Two seconds of silence... then everyone bursts out laughing.',
         },
         hypeDelta: 12,
+      },
+    ],
+  },
+  {
+    code: 'old-classmate',
+    title: { es: 'Ex Compañero de Secundaria', en: 'Old High School Classmate' },
+    description: {
+      es: 'Alguien te grita tu nombre desde el medio de la pista. ¡Era un compañero que no veías hace años!',
+      en: 'Someone shouts your name across the dance floor. An old classmate you have not seen in years!',
+    },
+    phases: ['club'],
+    zones: ['dance_floor', 'bar', 'club_patio'],
+    minAlcohol: 0,
+    maxAlcohol: 100,
+    minMinute: 60,
+    maxMinute: 460,
+    weight: 4,
+    choices: [
+      {
+        code: 'hug-and-hang',
+        label: {
+          es: 'Abrazarlo y sumarlo a tu grupo',
+          en: 'Hug them and invite them to your squad',
+        },
+        outcomeText: {
+          es: '¡Qué buen reencuentro! Se pusieron al día a los gritos.',
+          en: 'Awesome reunion! You caught up shouting over the music.',
+        },
+        hypeDelta: 14,
+        friendsDelta: 1,
+        minutesDelta: 15,
+      },
+      {
+        code: 'quick-wave',
+        label: { es: 'Saludar rápido y seguir bailando', en: 'Wave quickly and keep dancing' },
+        outcomeText: {
+          es: 'Buena onda, cero pérdida de tiempo.',
+          en: 'Good vibes, zero time wasted.',
+        },
+        hypeDelta: 6,
+        minutesDelta: 5,
+      },
+    ],
+  },
+  {
+    code: 'dj-favorite-track',
+    title: { es: 'El DJ Pone Tu Tema', en: 'DJ Drops Your Anthem' },
+    description: {
+      es: 'Bajan las luces, se prenden las barras LED y suena ESE tema que te sabés de memoria.',
+      en: 'The lights dim, the LED tunnel ignites, and THAT track you know by heart drops.',
+    },
+    phases: ['club'],
+    zones: ['dance_floor'],
+    minAlcohol: 0,
+    maxAlcohol: 90,
+    minMinute: 90,
+    maxMinute: 470,
+    weight: 5,
+    choices: [
+      {
+        code: 'go-all-out',
+        label: { es: 'Dejar la vida en la pista', en: 'Go all out on the floor' },
+        outcomeText: {
+          es: 'La rompiste toda. Un par de desconocidos te chocaron los cinco.',
+          en: 'You crushed it. Strangers high-fived you all around.',
+        },
+        hypeDelta: 24,
+        energyDelta: -14,
+        friendsDelta: 1,
+      },
+      {
+        code: 'vibe-calm',
+        label: { es: 'Cantarlo tranqui guardando energía', en: 'Sing along and save energy' },
+        outcomeText: {
+          es: 'Lo disfrutaste sin quedarte sin aire.',
+          en: 'Enjoyed it without burning out.',
+        },
+        hypeDelta: 12,
+        energyDelta: -4,
+      },
+    ],
+  },
+  {
+    code: 'free-shot-offer',
+    title: { es: 'Ronda de Shots Gratis', en: 'Free Shot Round' },
+    description: {
+      es: 'Un grupo que festeja un cumpleaños te acerca un shot de vodka para brindar.',
+      en: 'A birthday crew hands you a free vodka shot for a toast.',
+    },
+    phases: ['club'],
+    zones: ['bar', 'dance_floor'],
+    minAlcohol: 10,
+    maxAlcohol: 95,
+    minMinute: 100,
+    maxMinute: 450,
+    weight: 4,
+    choices: [
+      {
+        code: 'take-shot',
+        label: { es: '¡Fondo blanco por el cumple!', en: 'Down it for the birthday!' },
+        outcomeText: {
+          es: 'Te quemó la garganta, pero todos te aplaudieron.',
+          en: 'Burned your throat, but everyone cheered.',
+        },
+        alcoholDelta: 22,
+        hypeDelta: 18,
+        bladderDelta: 10,
+        friendsDelta: 1,
+      },
+      {
+        code: 'toast-water',
+        label: { es: 'Brindar y cambiarlo por agua', en: 'Toast and swap it for water' },
+        outcomeText: {
+          es: 'Nadie se dio cuenta y tu yo de mañana te lo agradece.',
+          en: 'Nobody noticed, and tomorrow-you says thanks.',
+        },
+        alcoholDelta: -6,
+        hypeDelta: 6,
+      },
+    ],
+  },
+  {
+    code: 'group-photo',
+    title: { es: 'Foto Grupal del Recuerdo', en: 'Squad Photo Time' },
+    description: {
+      es: 'Pasa el fotógrafo del boliche y tus amigos te llaman para salir adelante.',
+      en: 'The club photographer walks by and your friends wave you to the front.',
+    },
+    phases: ['club'],
+    zones: ['dance_floor', 'bar', 'club_patio'],
+    minAlcohol: 0,
+    maxAlcohol: 100,
+    minMinute: 120,
+    maxMinute: 460,
+    weight: 3,
+    choices: [
+      {
+        code: 'epic-pose',
+        label: { es: 'Tirar pose épica con todos', en: 'Strike an epic pose' },
+        outcomeText: {
+          es: 'Fotón para subir a historias mañana.',
+          en: 'Absolute banger photo for tomorrow.',
+        },
+        hypeDelta: 15,
+        minutesDelta: 10,
+      },
+      {
+        code: 'hide-back',
+        label: { es: 'Mejor me quedo atrás', en: 'Stay in the back' },
+        outcomeText: {
+          es: 'Perfil bajo, igual saliste con buena onda.',
+          en: 'Low profile, still good vibes.',
+        },
+        hypeDelta: 5,
+      },
+    ],
+  },
+  {
+    code: 'ice-run-out',
+    title: { es: 'Se Acaba el Hielo en la Previa', en: 'Running Out of Ice' },
+    description: {
+      es: 'Abren el freezer y quedan dos cubitos contados para el fernet.',
+      en: 'Someone opens the freezer and there are literally two ice cubes left.',
+    },
+    phases: ['pregame'],
+    zones: ['kitchen', 'living_room'],
+    minAlcohol: 0,
+    maxAlcohol: 70,
+    minMinute: 15,
+    maxMinute: 180,
+    weight: 4,
+    choices: [
+      {
+        code: 'buy-ice',
+        label: {
+          es: 'Bajar al kiosco a comprar hielo ($6)',
+          en: 'Grab ice from the corner store ($6)',
+        },
+        requiresMinCash: 6,
+        outcomeText: {
+          es: 'Héroe oficial de la previa. ¡Fernet helado para todos!',
+          en: 'Official hero of the pre-game. Ice-cold drinks for everyone!',
+        },
+        cashDelta: -6,
+        hypeDelta: 18,
+        friendsDelta: 1,
+        minutesDelta: 15,
+      },
+      {
+        code: 'skip-ice',
+        label: { es: 'Tomarlo así nomás natural', en: 'Drink it room temp' },
+        outcomeText: {
+          es: 'Todos se quejaron un poco, pero la previa siguió.',
+          en: 'Everyone complained a bit, but the party kept rolling.',
+        },
+        hypeDelta: -4,
+      },
+    ],
+  },
+  {
+    code: 'lost-squad',
+    title: { es: 'Perdiste a Tu Grupo en la Pista', en: 'Lost Your Squad in the Crowd' },
+    description: {
+      es: 'Te diste vuelta un segundo por las luces y desaparecieron todos entre la multitud.',
+      en: 'You turned around for one second and everyone vanished into the crowd.',
+    },
+    phases: ['club'],
+    zones: ['dance_floor'],
+    minAlcohol: 25,
+    maxAlcohol: 100,
+    minMinute: 140,
+    maxMinute: 460,
+    weight: 4,
+    choices: [
+      {
+        code: 'search-vip',
+        label: { es: 'Buscarlos cerca de la barra', en: 'Look for them near the bar' },
+        outcomeText: {
+          es: '¡Ahí estaban pidiendo agua! Te salvaron la noche.',
+          en: 'Found them grabbing water! Crisis averted.',
+        },
+        hypeDelta: 8,
+        minutesDelta: 15,
+      },
+      {
+        code: 'stay-and-dance',
+        label: {
+          es: 'Seguir bailando solo y hacer amigos nuevos',
+          en: 'Keep dancing and meet new people',
+        },
+        requiresMaxAlcohol: 65,
+        outcomeText: {
+          es: 'Te sumaste a un grupo copado al lado del escenario.',
+          en: 'You joined a super friendly crew near the stage.',
+        },
+        hypeDelta: 16,
+        friendsDelta: 1,
+        minutesDelta: 10,
       },
     ],
   },

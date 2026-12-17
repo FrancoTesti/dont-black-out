@@ -16,6 +16,7 @@ import {
   type GameZone,
   NIGHT_DURATION_MINUTES,
   type NightPhase,
+  type NightPlan,
   type RunStatus,
 } from '../types/game';
 import { type Locale, resolveLocalizedText } from '../types/i18n';
@@ -46,6 +47,9 @@ export interface RunView {
   phase: NightPhase;
   zone: GameZone;
   zoneLabel: string;
+  plan: NightPlan;
+  hasId: boolean;
+  hasTicket: boolean;
   clock: string;
   minuteOfNight: number;
   maxMinutes: number;
@@ -267,6 +271,9 @@ export class GameService {
       phase: run.phase,
       zone: run.zone,
       zoneLabel: resolveLocalizedText(ZONE_LABELS[run.zone], locale),
+      plan: run.plan,
+      hasId: run.hasId,
+      hasTicket: run.hasTicket,
       clock: formatNightClock(run.minuteOfNight),
       minuteOfNight: run.minuteOfNight,
       maxMinutes: NIGHT_DURATION_MINUTES,
@@ -289,11 +296,7 @@ export class GameService {
         label: resolveLocalizedText(ZONE_LABELS[code], locale),
         current: code === run.zone,
       })),
-      canGoToClub:
-        run.status === 'active' &&
-        run.phase === 'pregame' &&
-        !pending &&
-        run.cash >= CLUB_ENTRY_FEE,
+      canGoToClub: run.status === 'active' && run.phase === 'pregame' && !pending,
       clubEntryFee: CLUB_ENTRY_FEE,
       availableActions: zoneConsumables.map((item) => {
         const cost = run.phase === 'pregame' ? item.pregameCost : item.clubCost;
@@ -368,7 +371,10 @@ export class GameService {
       guestTokenHash,
       archetype,
       phase: 'pregame',
-      zone: 'living_room',
+      zone: 'bedroom',
+      plan: 'pending',
+      hasId: false,
+      hasTicket: false,
       minuteOfNight: 0,
       turnCount: 0,
       alcohol: 0,
@@ -452,7 +458,119 @@ export class GameService {
     });
   }
 
-  async goToClub(runId: number, caller: CallerContext, locale: Locale): Promise<RunView> {
+  async choosePlan(
+    runId: number,
+    plan: 'friends' | 'solo',
+    caller: CallerContext,
+    locale: Locale,
+  ): Promise<RunView> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      await tx.populate(run, ['archetype']);
+
+      if (run.plan !== 'pending') {
+        throw new HttpError(409, 'Night plan was already chosen');
+      }
+
+      run.plan = plan;
+      if (plan === 'friends') {
+        run.friends += 1;
+        run.hype += 8;
+      } else {
+        run.cash += 15;
+        run.hype += 4;
+      }
+      run.score = calculateScore(this.readStats(run), 'active');
+      this.logTurn(tx, run, 'transition', `plan:${plan}`);
+      await tx.flush();
+
+      const msg =
+        plan === 'friends'
+          ? locale === 'es'
+            ? 'Plan confirmado: ¡previa con los pibes! (+1 amigo, +8 hype)'
+            : 'Plan set: pre-game with the squad! (+1 friend, +8 hype)'
+          : locale === 'es'
+            ? 'Plan confirmado: salís solo (+$15 ahorrados). Ojo con las peleas.'
+            : 'Plan set: rolling solo (+$15 saved). Watch out for trouble.';
+
+      return this.serializeRun(tx, run, locale, msg, plan === 'friends');
+    });
+  }
+
+  async pickupId(runId: number, caller: CallerContext, locale: Locale): Promise<RunView> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      if (run.zone !== 'bedroom') {
+        throw new HttpError(400, 'Your ID is in your bedroom');
+      }
+      if (run.hasId) {
+        return this.serializeRun(tx, run, locale);
+      }
+
+      run.hasId = true;
+      this.logTurn(tx, run, 'transition', 'pickup-id');
+      await tx.flush();
+
+      const msg =
+        locale === 'es' ? 'Agarraste tu DNI. ¡No lo pierdas!' : 'Grabbed your ID. Do not lose it!';
+      return this.serializeRun(tx, run, locale, msg);
+    });
+  }
+
+  async buyTicket(runId: number, caller: CallerContext, locale: Locale): Promise<RunView> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      if (run.phase !== 'pregame') {
+        throw new HttpError(409, 'You already left for the club');
+      }
+      if (run.hasTicket) {
+        return this.serializeRun(tx, run, locale);
+      }
+      if (run.cash < CLUB_ENTRY_FEE) {
+        throw new HttpError(400, 'Not enough cash for the club ticket');
+      }
+
+      run.cash -= CLUB_ENTRY_FEE;
+      run.hasTicket = true;
+      run.score = calculateScore(this.readStats(run), 'active');
+      this.logTurn(tx, run, 'transition', 'buy-ticket');
+      await tx.flush();
+
+      const msg =
+        locale === 'es'
+          ? `¡Entrada QR comprada! (-$${CLUB_ENTRY_FEE})`
+          : `QR club ticket purchased! (-$${CLUB_ENTRY_FEE})`;
+      return this.serializeRun(tx, run, locale, msg);
+    });
+  }
+
+  async goToClub(
+    runId: number,
+    caller: CallerContext,
+    locale: Locale,
+    busChoice?: 'chat' | 'drink' | 'rest',
+  ): Promise<RunView> {
     return this.getEm().transactional(async (tx) => {
       const run = await tx.findOne(
         NightRun,
@@ -467,30 +585,64 @@ export class GameService {
       if (run.phase !== 'pregame') {
         throw new HttpError(409, 'You are already at the club');
       }
-      if (run.cash < CLUB_ENTRY_FEE) {
-        throw new HttpError(400, 'Not enough cash for the club entry fee');
+
+      // Bus ride deltas
+      let alcoholDelta = 0;
+      let hypeDelta = 10;
+      let bladderDelta = 0;
+      let energyDelta = -5;
+      let friendsDelta = 0;
+      if (busChoice === 'chat') {
+        hypeDelta += 10;
+        alcoholDelta -= 3;
+        if (Math.random() < 0.65) friendsDelta = 1;
+      } else if (busChoice === 'drink') {
+        alcoholDelta += 16;
+        hypeDelta += 12;
+        bladderDelta += 14;
+      } else if (busChoice === 'rest') {
+        alcoholDelta -= 10;
+        energyDelta += 10;
       }
 
-      run.phase = 'club';
-      run.zone = 'dance_floor';
       const nextStats = applyDeltas(
         this.readStats(run),
         {
           minutes: TRANSITION_MINUTES,
-          cashDelta: -CLUB_ENTRY_FEE,
-          alcoholDelta: 0,
-          hypeDelta: 10,
-          bladderDelta: 0,
-          energyDelta: -5,
+          cashDelta: 0,
+          alcoholDelta,
+          hypeDelta,
+          bladderDelta,
+          energyDelta,
+          friendsDelta,
         },
         this.getModifiers(run.archetype),
       );
       this.writeStats(run, nextStats);
-      this.logTurn(tx, run, 'transition', 'go-to-club');
+      this.logTurn(tx, run, 'transition', `go-to-club:${busChoice ?? 'none'}`);
+
+      // Bouncer checks ID and QR ticket at the door!
+      if (!run.hasId) {
+        await this.applyEndingIfNeeded(tx, run, 'no-id');
+        await tx.flush();
+        return this.serializeRun(tx, run, locale);
+      }
+      if (!run.hasTicket) {
+        await this.applyEndingIfNeeded(tx, run, 'no-ticket');
+        await tx.flush();
+        return this.serializeRun(tx, run, locale);
+      }
+
+      run.phase = 'club';
+      run.zone = 'dance_floor';
       await this.applyEndingIfNeeded(tx, run);
       await tx.flush();
 
-      return this.serializeRun(tx, run, locale);
+      const msg =
+        locale === 'es'
+          ? 'El patovica revisó tu DNI y QR. ¡Bienvenido al boliche!'
+          : 'The bouncer checked your ID and QR ticket. Welcome to the club!';
+      return this.serializeRun(tx, run, locale, msg, friendsDelta > 0);
     });
   }
 

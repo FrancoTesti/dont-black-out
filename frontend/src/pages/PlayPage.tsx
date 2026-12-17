@@ -7,16 +7,19 @@ import { TopBar } from '@/components/ui/TopBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { handleLoadArchetypes } from '@/handlers/catalog.handler';
 import {
+  handleBuyTicket,
+  handleChoosePlan,
   handleGoToClub,
   handleLoadRun,
   handleLoadSummary,
   handleMoveZone,
   handlePerformAction,
+  handlePickupId,
   handleResolveEventChoice,
   handleStartRun,
 } from '@/handlers/game.handler';
 import type { ActionOptions } from '@/services/game.service';
-import type { ArchetypeView, GameZone, RunSummary, RunView } from '@/types/api';
+import type { ArchetypeView, BusChoice, GameZone, RunSummary, RunView } from '@/types/api';
 
 export function PlayPage() {
   const { id } = useParams();
@@ -117,12 +120,51 @@ export function PlayPage() {
     }
   };
 
-  const handleClubClick = async () => {
+  const handleClubClick = async (busChoice?: BusChoice) => {
     if (!run || busy) return;
     setError(null);
     setBusy(true);
     try {
-      await syncRunResult(await handleGoToClub(run.id, locale));
+      await syncRunResult(await handleGoToClub(run.id, locale, busChoice));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePlanSelect = async (plan: 'friends' | 'solo') => {
+    if (!run || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await syncRunResult(await handleChoosePlan(run.id, plan, locale));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleIdPickup = async () => {
+    if (!run || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await syncRunResult(await handlePickupId(run.id, locale));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTicketBuy = async () => {
+    if (!run || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await syncRunResult(await handleBuyTicket(run.id, locale));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.errorGeneric);
     } finally {
@@ -172,6 +214,9 @@ export function PlayPage() {
           onAction={handleActionClick}
           onMoveZone={handleZoneClick}
           onGoToClub={handleClubClick}
+          onChoosePlan={handlePlanSelect}
+          onPickupId={handleIdPickup}
+          onBuyTicket={handleTicketBuy}
         />
         {run.pendingEvent && (
           <EventModal event={run.pendingEvent} busy={busy} onSelectChoice={handleChoiceClick} />

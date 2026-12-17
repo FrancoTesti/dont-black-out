@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { ActionOptions, DrinkPace } from '@/services/game.service';
-import type { GameZone, RunActionView, RunView } from '@/types/api';
+import type { BusChoice, GameZone, RunActionView, RunView } from '@/types/api';
+import { BusRideModal } from './BusRideModal';
 import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
+import { PhoneModal } from './PhoneModal';
 import { DRINK_SPECS, isDrinkCode } from './scene/drinkStyles';
 import type { HandAnimation, HandAnimType, HeldDrink } from './scene/FirstPersonHand';
 import { resolveZoneInteractables, type ResolvedInteractable } from './scene/interactables';
@@ -15,7 +17,10 @@ interface SceneViewProps {
   error: string | null;
   onAction: (code: string, options?: ActionOptions) => void;
   onMoveZone: (zone: GameZone) => void;
-  onGoToClub: () => void;
+  onGoToClub: (busChoice?: BusChoice) => void;
+  onChoosePlan: (plan: 'friends' | 'solo') => void;
+  onPickupId: () => void;
+  onBuyTicket: () => void;
 }
 
 function getAlcoholVisualStyle(alcohol: number): CSSProperties {
@@ -59,16 +64,24 @@ export function SceneView({
   onAction,
   onMoveZone,
   onGoToClub,
+  onChoosePlan,
+  onPickupId,
+  onBuyTicket,
 }: SceneViewProps) {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const isEs = locale === 'es';
   const stageRef = useRef<HTMLDivElement>(null);
   const [locked, setLocked] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [busOpen, setBusOpen] = useState(false);
   const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
   const [heldDrink, setHeldDrink] = useState<HeldDrink | null>(null);
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+
+  const anyModalOpen = mixerOpen || phoneOpen || busOpen;
 
   const focusedRef = useRef<ResolvedInteractable | null>(null);
   const heldRef = useRef<HeldDrink | null>(null);
@@ -102,12 +115,15 @@ export function SceneView({
       resolveZoneInteractables(run, {
         goToClub: t.game.goToClub,
         goToPrefix: t.game.hud.goToPrefix,
+        talkToPrefix: isEs ? 'Hablar con' : 'Talk to',
+        pickupIdLabel: isEs ? 'Agarrar DNI' : 'Grab ID card',
         mixerLabel: t.game.hud.mixerLabel,
         mixerSub: t.game.hud.mixerSub,
         free: t.game.free,
         minutes: t.game.minutes,
       }),
     [
+      isEs,
       run,
       t.game.free,
       t.game.goToClub,
@@ -136,7 +152,7 @@ export function SceneView({
 
   // Automatically release pointer lock when a modal opens; trigger fight animation on conflict events
   useEffect(() => {
-    if (run.pendingEvent || mixerOpen) {
+    if (run.pendingEvent || anyModalOpen) {
       if (document.pointerLockElement) {
         document.exitPointerLock?.();
       }
@@ -144,12 +160,12 @@ export function SceneView({
     if (run.pendingEvent && /bump|brawl|fight/i.test(run.pendingEvent.code)) {
       playHandAnim('fight');
     }
-  }, [mixerOpen, playHandAnim, run.pendingEvent]);
+  }, [anyModalOpen, playHandAnim, run.pendingEvent]);
 
   const requestLock = useCallback(() => {
-    if (run.pendingEvent || mixerOpen) return;
+    if (run.pendingEvent || anyModalOpen) return;
     stageRef.current?.requestPointerLock?.();
-  }, [mixerOpen, run.pendingEvent]);
+  }, [anyModalOpen, run.pendingEvent]);
 
   const handleGrabDrink = useCallback(
     (action: RunActionView, mixRatio?: number) => {
@@ -198,7 +214,12 @@ export function SceneView({
 
   const triggerFocused = useCallback(() => {
     const item = focusedRef.current;
-    if (!item || item.disabled || busyRef.current || run.pendingEvent || mixerOpen) return;
+    if (!item || item.disabled || busyRef.current || run.pendingEvent || anyModalOpen) return;
+
+    if (item.kind === 'pickup-id') {
+      onPickupId();
+      return;
+    }
 
     if (item.kind === 'mixer') {
       if (heldRef.current) {
@@ -225,23 +246,28 @@ export function SceneView({
     } else if (item.kind === 'zone') {
       onMoveZone(item.targetCode as GameZone);
     } else if (item.kind === 'club') {
-      onGoToClub();
+      setBusOpen(true);
     }
   }, [
+    anyModalOpen,
     flashNotice,
     handleGrabDrink,
-    mixerOpen,
     onAction,
-    onGoToClub,
     onMoveZone,
+    onPickupId,
     playHandAnim,
     run.pendingEvent,
     t.game.hud.finishDrinkFirst,
   ]);
 
-  // [E] interacts with focused object/door; Left click sips if holding a drink (else interacts)
+  // [P] toggles phone; [E] interacts; Left click sips if holding a drink (else interacts)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !busOpen) {
+        e.preventDefault();
+        setPhoneOpen((prev) => !prev);
+        return;
+      }
       if (e.code === 'KeyE' && locked) {
         e.preventDefault();
         triggerFocused();
@@ -262,7 +288,7 @@ export function SceneView({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [locked, takeSip, triggerFocused]);
+  }, [busOpen, locked, mixerOpen, run.pendingEvent, takeSip, triggerFocused]);
 
   // Add slight live dizziness preview while sipping a drink before the final sip commits
   const sipPreviewBonus = heldDrink
@@ -284,7 +310,7 @@ export function SceneView({
           alcohol={effectiveAlcohol}
           friends={run.stats.friends}
           locked={locked}
-          frozen={Boolean(run.pendingEvent) || mixerOpen}
+          frozen={Boolean(run.pendingEvent) || anyModalOpen}
           interactables={interactables}
           focusedId={focused?.id ?? null}
           heldDrink={heldDrink}
@@ -310,13 +336,38 @@ export function SceneView({
         focused={focused}
         heldDrink={heldDrink}
         locked={locked}
-        mixerOpen={mixerOpen}
+        modalOpen={anyModalOpen}
         busy={busy}
         hasStarted={hasStarted}
         error={error}
         localNotice={localNotice}
         onRequestLock={requestLock}
+        onOpenPhone={() => setPhoneOpen(true)}
       />
+
+      {phoneOpen && (
+        <PhoneModal
+          run={run}
+          busy={busy}
+          onChoosePlan={onChoosePlan}
+          onBuyTicket={onBuyTicket}
+          onClose={() => {
+            setPhoneOpen(false);
+            window.setTimeout(() => stageRef.current?.requestPointerLock?.(), 60);
+          }}
+        />
+      )}
+
+      {busOpen && (
+        <BusRideModal
+          run={run}
+          busy={busy}
+          onComplete={(choice) => {
+            setBusOpen(false);
+            onGoToClub(choice);
+          }}
+        />
+      )}
 
       {mixerOpen && availableDrinks.length > 0 && (
         <DrinkMixerModal

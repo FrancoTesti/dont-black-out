@@ -12,6 +12,7 @@ export interface Aabb {
 export type InteractableVisual =
   | 'door'
   | 'club-door'
+  | 'id-card'
   | 'mixer'
   | 'water'
   | 'food'
@@ -30,6 +31,7 @@ export interface ZoneBounds {
 }
 
 export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
+  bedroom: { minX: -3.2, maxX: 3.2, minZ: -2.9, maxZ: 2.9, spawn: [-0.2, 0, -1.2], spawnYaw: -0.3 },
   living_room: { minX: -4.0, maxX: 4.0, minZ: -3.5, maxZ: 3.5, spawn: [0, 0, 2.5] },
   kitchen: { minX: -3.6, maxX: 3.6, minZ: -3.3, maxZ: 3.3, spawn: [0, 0, 2.3] },
   pregame_restroom: { minX: -2.6, maxX: 2.6, minZ: -2.6, maxZ: 2.6, spawn: [0, 0, 1.7] },
@@ -45,6 +47,16 @@ export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
  * Solid furniture/structure AABBs per room so the player cannot walk through objects.
  */
 export const ZONE_OBSTACLES: Record<GameZone, Aabb[]> = {
+  bedroom: [
+    // Bed
+    { minX: -2.95, maxX: -0.85, minZ: -3.25, maxZ: -0.75 },
+    // Nightstand
+    { minX: -0.76, maxX: 0.06, minZ: -3.02, maxZ: -2.28 },
+    // Desk
+    { minX: 1.78, maxX: 2.75, minZ: -2.85, maxZ: -0.75 },
+    // Wardrobe
+    { minX: 1.72, maxX: 3.18, minZ: 1.42, maxZ: 2.28 },
+  ],
   living_room: [
     // Couch
     { minX: -2.35, maxX: 0.55, minZ: -3.1, maxZ: -2.05 },
@@ -120,16 +132,21 @@ export const ZONE_OBSTACLES: Record<GameZone, Aabb[]> = {
 
 interface SpotTemplate {
   id: string;
-  kind: 'action' | 'zone' | 'club' | 'mixer';
+  kind: 'action' | 'zone' | 'club' | 'mixer' | 'pickup-id';
   targetCode: string;
   position: Vec3;
   rotationY?: number;
   visual: InteractableVisual;
   color: string;
   reach?: number;
+  npcName?: string;
 }
 
 const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
+  bedroom: [
+    { id: 'br-id', kind: 'pickup-id', targetCode: 'dni', position: [-0.2, 0.66, -2.55], visual: 'id-card', color: '#38e8ff', reach: 2.7 },
+    { id: 'br-to-living', kind: 'zone', targetCode: 'living_room', position: [0, 0, 3.22], rotationY: Math.PI, visual: 'door', color: '#9b5de5', reach: 3.0 },
+  ],
   living_room: [
     // Coffee table: fernet + coca drink mixer!
     { id: 'lr-mixer', kind: 'mixer', targetCode: 'mixer', position: [0.22, 0.56, -0.85], visual: 'mixer', color: '#ffd166', reach: 2.7 },
@@ -137,8 +154,9 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'lr-food', kind: 'action', targetCode: 'street-food', position: [-0.82, 0.56, -0.85], visual: 'food', color: '#f4a261', reach: 2.7 },
     // Dance & chat
     { id: 'lr-dance', kind: 'action', targetCode: 'dance', position: [1.9, 0.05, -0.2], visual: 'dance', color: '#ff3e7f', reach: 3.0 },
-    { id: 'lr-chat', kind: 'action', targetCode: 'socialize', position: [-2.1, 1.1, -0.6], visual: 'chat', color: '#35e08a', reach: 3.0 },
+    { id: 'lr-chat', kind: 'action', targetCode: 'socialize', position: [-2.1, 1.35, -0.8], visual: 'chat', color: '#35e08a', reach: 3.0, npcName: 'Santi' },
     // Doors
+    { id: 'lr-to-bedroom', kind: 'zone', targetCode: 'bedroom', position: [4.32, 0, -1.7], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 1.1], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'lr-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [-4.32, 0, -1.7], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
     { id: 'lr-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [4.32, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
@@ -171,11 +189,13 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
   dance_floor: [
     // Center dance spot
     { id: 'df-dance', kind: 'action', targetCode: 'dance', position: [0, 0.05, -2.2], visual: 'dance', color: '#38e8ff', reach: 3.6 },
-    // Multiple chat spots across the giant crowd!
-    { id: 'df-chat-1', kind: 'action', targetCode: 'socialize', position: [-3.4, 1.2, -3.5], visual: 'chat', color: '#35e08a', reach: 3.0 },
-    { id: 'df-chat-2', kind: 'action', targetCode: 'socialize', position: [3.6, 1.2, -2.8], visual: 'chat', color: '#ff3e7f', reach: 3.0 },
-    { id: 'df-chat-3', kind: 'action', targetCode: 'socialize', position: [-2.8, 1.2, 1.8], visual: 'chat', color: '#ffd166', reach: 3.0 },
-    { id: 'df-chat-4', kind: 'action', targetCode: 'socialize', position: [3.2, 1.2, 2.2], visual: 'chat', color: '#9b5de5', reach: 3.0 },
+    // Multiple named clickable NPCs across the giant crowd!
+    { id: 'df-chat-1', kind: 'action', targetCode: 'socialize', position: [-3.4, 1.35, -2.8], visual: 'chat', color: '#35e08a', reach: 2.8, npcName: 'Santi' },
+    { id: 'df-chat-2', kind: 'action', targetCode: 'socialize', position: [3.6, 1.35, -2.2], visual: 'chat', color: '#ff3e7f', reach: 2.8, npcName: 'Mica' },
+    { id: 'df-chat-3', kind: 'action', targetCode: 'socialize', position: [-2.8, 1.35, 1.3], visual: 'chat', color: '#ffd166', reach: 2.8, npcName: 'Tomi' },
+    { id: 'df-chat-4', kind: 'action', targetCode: 'socialize', position: [3.2, 1.35, 1.6], visual: 'chat', color: '#9b5de5', reach: 2.8, npcName: 'Valen' },
+    { id: 'df-chat-5', kind: 'action', targetCode: 'socialize', position: [-2.6, 1.35, -4.9], visual: 'chat', color: '#ec4899', reach: 2.8, npcName: 'Cami' },
+    { id: 'df-chat-6', kind: 'action', targetCode: 'socialize', position: [2.2, 1.35, -5.0], visual: 'chat', color: '#38bdf8', reach: 2.8, npcName: 'Lucho' },
     // Doors around the giant club
     { id: 'df-to-bar', kind: 'zone', targetCode: 'bar', position: [-10.8, 0, 5.8], rotationY: Math.PI / 2, visual: 'door', color: '#ffbe0b', reach: 3.6 },
     { id: 'df-to-restroom', kind: 'zone', targetCode: 'club_restroom', position: [-10.8, 0, -7.8], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.6 },
@@ -224,6 +244,8 @@ export function resolveZoneInteractables(
   labels: {
     goToClub: string;
     goToPrefix: string;
+    talkToPrefix: string;
+    pickupIdLabel: string;
     mixerLabel: string;
     mixerSub: string;
     free: string;
@@ -235,7 +257,14 @@ export function resolveZoneInteractables(
   const hasDrinks = run.availableActions.some((a) => a.isDrink);
 
   for (const spot of templates) {
-    if (spot.kind === 'mixer') {
+    if (spot.kind === 'pickup-id') {
+      if (run.hasId) continue;
+      resolved.push({
+        ...spot,
+        label: labels.pickupIdLabel,
+        disabled: false,
+      });
+    } else if (spot.kind === 'mixer') {
       if (!hasDrinks) continue;
       resolved.push({
         ...spot,
@@ -247,9 +276,10 @@ export function resolveZoneInteractables(
       const action = run.availableActions.find((a) => a.code === spot.targetCode);
       if (!action) continue;
       const costText = action.cost > 0 ? `$${action.cost}` : labels.free;
+      const label = spot.npcName ? `${labels.talkToPrefix} ${spot.npcName}` : action.name;
       resolved.push({
         ...spot,
-        label: action.name,
+        label,
         subtitle: `${costText} · ${action.minutes} ${labels.minutes}`,
         disabled: !action.canAfford,
         action,
@@ -267,8 +297,8 @@ export function resolveZoneInteractables(
       resolved.push({
         ...spot,
         label: labels.goToClub,
-        subtitle: `$${run.clubEntryFee}`,
-        disabled: !run.canGoToClub,
+        subtitle: run.hasId && run.hasTicket ? '🚌' : '⚠️ DNI + QR',
+        disabled: false,
       });
     }
   }

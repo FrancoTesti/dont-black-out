@@ -1,5 +1,5 @@
 import { Entity, ManyToOne, PrimaryKey, Property } from '@mikro-orm/core';
-import type { GameZone, NightPhase, RunStatus } from '../types/game';
+import type { GameZone, NightPhase, NightPlan, RunStatus } from '../types/game';
 import { Archetype } from './Archetype.entity';
 import { Ending } from './Ending.entity';
 import { GameEvent } from './GameEvent.entity';
@@ -23,7 +23,16 @@ export class NightRun {
   phase: NightPhase = 'pregame';
 
   @Property({ length: 32 })
-  zone: GameZone = 'living_room';
+  zone: GameZone = 'bedroom';
+
+  @Property({ length: 16, default: 'pending' })
+  plan: NightPlan = 'pending';
+
+  @Property({ default: false })
+  hasId: boolean = false;
+
+  @Property({ default: false })
+  hasTicket: boolean = false;
 
   @Property()
   minuteOfNight: number = 0;

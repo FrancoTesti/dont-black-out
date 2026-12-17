@@ -13,11 +13,12 @@ export const EVENT_TRIGGER_CHANCE = 0.45;
 export const DEESCALATE_ALCOHOL_BONUS = 15;
 
 export const ZONES_BY_PHASE: Record<NightPhase, GameZone[]> = {
-  pregame: ['living_room', 'kitchen', 'pregame_restroom', 'pregame_patio'],
+  pregame: ['bedroom', 'living_room', 'kitchen', 'pregame_restroom', 'pregame_patio'],
   club: ['dance_floor', 'bar', 'club_restroom', 'club_patio', 'food_stand'],
 };
 
 export const ZONE_LABELS: Record<GameZone, LocalizedText> = {
+  bedroom: { es: 'Tu habitación', en: 'Your bedroom' },
   living_room: { es: 'Living', en: 'Living room' },
   kitchen: { es: 'Cocina / Heladera', en: 'Kitchen / Fridge' },
   pregame_restroom: { es: 'Baño', en: 'Restroom' },

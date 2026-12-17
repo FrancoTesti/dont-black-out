@@ -65,15 +65,16 @@ Inspirado en `Class` del _Gestor de Rol_. Fomenta la rejugabilidad:
 
 ### Fase 1: Previa (`22:00` en adelante)
 
+- **Tu habitación (spawn):** arrancás en la cama. El celular (`P`) recibe mensajes de "Los Pibes": elegís el plan (**con amigos** → +1 amigo, +8 hype / **solo** → +$15, +4 hype), comprás la **entrada QR** ($15) y agarrás el **DNI** de la mesita de luz.
 - **Living:** charlar, música, juegos tranqui, subir hype.
 - **Cocina / Heladera:** servir tragos (barato/gratis), tomar agua, picar algo.
 - **Baño:** bajar vejiga rápido (sin fila).
 - **Patio:** tomar aire, bajar alcohol, recuperar algo de energía.
-- _Botón siempre visible:_ **Ir al Boliche** (cambia a Fase 2).
+- _Puerta siempre disponible:_ **Ir al Boliche** → cinemática en **bondi** con los pibes (charlar / tomar / descansar) y **control del patovica**: sin DNI o sin entrada QR, perdés (finales `no-id` / `no-ticket`).
 
 ### Fase 2: Boliche (hasta `06:00`)
 
-- **Pista de baile:** sube mucho el Hype y chance de hacer amigos; gasta energía.
+- **Pista de baile:** salón gigante con túnel de barras LED RGB curvo y escenario de DJ escalonado; multitud animada y NPCs con nombre (Santi, Mica, Tomi, Valen, Cami, Lucho) a los que hacés click para hablar. Sube mucho el Hype y chance de hacer amigos; gasta energía.
 - **Barra:** comprar tragos, agua, energizante (más caro que en la previa).
 - **Baño:** baja vejiga (con chance de **fila** que suma minutos extra).
 - **Patio / Sector tranqui:** baja alcohol, sube un poco la energía, charlas 1 a 1.
@@ -99,6 +100,14 @@ _(Valores aproximados para balancear al probar)_
 
 ---
 
+### Bebidas, mezcla y ritmo
+
+- Bebidas específicas: agua, cerveza, vino blanco, vino tinto, fernet, vodka, energizante.
+- Mezclables (slider 0–100%): fernet+cola, vodka+jugo, vino tinto+soda, vino blanco+soda. Más porcentaje de alcohol → más pega.
+- El vaso queda en la mano y se toma de a sorbos con click izquierdo. **Ritmo:** rápido (<1.5s entre sorbos) ×1.4 alcohol, lento (>3.4s) ×0.72.
+
+---
+
 ## 7. Sistema de eventos y conflictos (el rol de los amigos)
 
 En cada turno hay una probabilidad de disparar un **evento aleatorio** filtrado por `fase`, `zona`, `hora` y `rango de alcohol` (algunos con 2–3 opciones para elegir).
@@ -116,7 +125,9 @@ Cuando el evento de tensión aparece (ej. alguien te choca y se pudre en la pist
 
 ---
 
-## 8. Finales desbloqueables (MVP: 8)
+## 8. Finales desbloqueables (11)
+
+_Nuevos: **Sin DNI** y **Sin entrada** (el patovica no te deja pasar)._
 
 ### Victorias (llegar a las `06:00`)
 

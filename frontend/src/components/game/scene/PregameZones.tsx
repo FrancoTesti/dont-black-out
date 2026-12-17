@@ -16,6 +16,79 @@ interface ZoneProps {
   friends: number;
 }
 
+export function BedroomScene() {
+  return (
+    <group>
+      <ambientLight intensity={0.48} color="#9d8ec7" />
+      <pointLight position={[-1.4, 1.5, -2.0]} intensity={9} distance={7} color="#ffd166" />
+      <pointLight position={[2.2, 1.8, -1.8]} intensity={7} distance={7} color="#38e8ff" />
+
+      <RoomShell
+        width={7.4}
+        height={3.4}
+        depth={6.8}
+        floorColor="#36241f"
+        wallColor="#1e1830"
+        ceilingColor="#120d1f"
+        gridColor="#4d352e"
+      />
+
+      {/* Bed against back-left wall */}
+      <group position={[-1.9, 0, -2.0]}>
+        <ToonBox args={[2.0, 0.36, 2.4]} position={[0, 0.18, 0]} color="#4a3022" />
+        <ToonBox args={[1.88, 0.22, 2.28]} position={[0, 0.44, 0]} color="#e2e8f0" />
+        {/* Blanket */}
+        <ToonBox args={[1.92, 0.14, 1.45]} position={[0, 0.56, 0.42]} color="#3b2f63" />
+        {/* Pillow */}
+        <ToonBox args={[0.95, 0.16, 0.48]} position={[0, 0.6, -0.82]} color="#f8fafc" />
+        {/* Headboard */}
+        <ToonBox args={[2.08, 1.05, 0.14]} position={[0, 0.58, -1.24]} color="#332016" />
+      </group>
+
+      {/* Nightstand next to bed (holds lamp + DNI) */}
+      <group position={[-0.35, 0, -2.65]}>
+        <ToonBox args={[0.72, 0.62, 0.62]} position={[0, 0.31, 0]} color="#523526" />
+        <ToonBox args={[0.18, 0.05, 0.05]} position={[0, 0.44, 0.33]} color="#ffd166" />
+        <ToonCylinder args={[0.04, 0.05, 0.22, 8]} position={[-0.18, 0.72, -0.1]} color="#1e293b" />
+        <ToonCylinder
+          args={[0.1, 0.18, 0.2, 10]}
+          position={[-0.18, 0.9, -0.1]}
+          color="#ffd166"
+          emissive="#ff9f1c"
+          emissiveIntensity={1.1}
+        />
+      </group>
+
+      {/* Desk & PC setup on right wall */}
+      <group position={[2.25, 0, -1.8]} rotation={[0, -Math.PI / 2, 0]}>
+        <ToonBox args={[2.0, 0.09, 0.85]} position={[0, 0.78, 0]} color="#252838" />
+        <ToonBox args={[0.1, 0.76, 0.75]} position={[-0.88, 0.38, 0]} color="#151722" />
+        <ToonBox args={[0.1, 0.76, 0.75]} position={[0.88, 0.38, 0]} color="#151722" />
+        {/* Monitor */}
+        <ToonBox args={[0.92, 0.52, 0.06]} position={[0, 1.24, -0.22]} color="#0f111a" />
+        <mesh position={[0, 1.24, -0.185]}>
+          <planeGeometry args={[0.82, 0.42]} />
+          <meshBasicMaterial color="#38e8ff" />
+        </mesh>
+        <ToonBox args={[0.14, 0.22, 0.08]} position={[0, 0.92, -0.22]} color="#1e293b" />
+        {/* Keyboard */}
+        <ToonBox args={[0.48, 0.03, 0.18]} position={[0, 0.84, 0.14]} color="#111827" emissive="#a855f7" emissiveIntensity={0.45} />
+      </group>
+
+      {/* Wardrobe */}
+      <ToonBox args={[1.35, 2.35, 0.75]} position={[2.45, 1.18, 1.85]} color="#3a2820" />
+      <ToonBox args={[0.04, 2.1, 0.04]} position={[2.45, 1.18, 1.46]} color="#090712" outline={false} />
+
+      {/* Wall poster */}
+      <ToonBox args={[1.05, 1.35, 0.05]} position={[-1.9, 1.95, -3.32]} color="#ff3e7f" />
+      <ToonBox args={[0.82, 1.1, 0.06]} position={[-1.9, 1.95, -3.3]} color="#0f172a" />
+
+      {/* Rug */}
+      <ToonBox args={[2.6, 0.03, 1.8]} position={[0.2, 0.02, 0.6]} color="#4c1d95" />
+    </group>
+  );
+}
+
 export function LivingRoomScene({ friends }: ZoneProps) {
   const tvMatRef = useRef<THREE.MeshBasicMaterial>(null);
 

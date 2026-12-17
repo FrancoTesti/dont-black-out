@@ -13,6 +13,7 @@ import { FirstPersonHand, type HandAnimation, type HeldDrink } from './FirstPers
 import type { ResolvedInteractable } from './interactables';
 import { InteractableWorld } from './InteractableWorld';
 import {
+  BedroomScene,
   KitchenScene,
   LivingRoomScene,
   PregamePatioScene,
@@ -20,6 +21,7 @@ import {
 } from './PregameZones';
 
 const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
+  bedroom: { bg: '#120d1f', fog: '#171126' },
   living_room: { bg: '#160d24', fog: '#1b112c' },
   kitchen: { bg: '#0f1e26', fog: '#132630' },
   pregame_restroom: { bg: '#131d27', fog: '#172330' },
@@ -33,6 +35,8 @@ const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
 
 function ZoneWorld({ zone, friends }: { zone: GameZone; friends: number }) {
   switch (zone) {
+    case 'bedroom':
+      return <BedroomScene />;
     case 'living_room':
       return <LivingRoomScene friends={friends} />;
     case 'kitchen':

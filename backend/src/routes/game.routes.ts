@@ -12,6 +12,9 @@ export function createGameRouter(
   router.post('/runs', createRunLimiter, optionalAuthMiddleware, controller.createRun);
   router.get('/runs/:id', optionalAuthMiddleware, controller.getRun);
   router.post('/runs/:id/move', optionalAuthMiddleware, controller.move);
+  router.post('/runs/:id/plan', optionalAuthMiddleware, controller.choosePlan);
+  router.post('/runs/:id/pickup-id', optionalAuthMiddleware, controller.pickupId);
+  router.post('/runs/:id/buy-ticket', optionalAuthMiddleware, controller.buyTicket);
   router.post('/runs/:id/go-to-club', optionalAuthMiddleware, controller.goToClub);
   router.post('/runs/:id/action', optionalAuthMiddleware, controller.performAction);
   router.post('/runs/:id/event-choice', optionalAuthMiddleware, controller.resolveEventChoice);

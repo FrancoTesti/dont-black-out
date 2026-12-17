@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const GAME_ZONES = [
+  'bedroom',
   'living_room',
   'kitchen',
   'pregame_restroom',
@@ -35,6 +36,18 @@ export const actionSchema = z
 export const eventChoiceSchema = z
   .object({
     choiceCode: z.string().trim().min(1).max(60),
+  })
+  .strict();
+
+export const choosePlanSchema = z
+  .object({
+    plan: z.enum(['friends', 'solo']),
+  })
+  .strict();
+
+export const goToClubSchema = z
+  .object({
+    busChoice: z.enum(['chat', 'drink', 'rest']).optional(),
   })
   .strict();
 

@@ -1,8 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
   actionSchema,
+  choosePlanSchema,
   createRunSchema,
   eventChoiceSchema,
+  goToClubSchema,
   moveSchema,
   runIdParamSchema,
 } from '../schemas/game.schema';
@@ -55,11 +57,46 @@ export class GameController {
     }
   };
 
-  goToClub = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  choosePlan = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { plan } = choosePlanSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.choosePlan(runId, plan, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  pickupId = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const runId = runIdParamSchema.parse(req.params.id);
       const locale = resolveRequestLocale(req);
-      const run = await this.gameService.goToClub(runId, readCaller(req), locale);
+      const run = await this.gameService.pickupId(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  buyTicket = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.buyTicket(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  goToClub = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const parsed = goToClubSchema.parse(req.body ?? {});
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.goToClub(runId, readCaller(req), locale, parsed.busChoice);
       res.json({ run });
     } catch (err) {
       next(err);

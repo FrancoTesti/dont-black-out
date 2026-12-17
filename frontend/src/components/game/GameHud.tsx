@@ -10,12 +10,13 @@ interface GameHudProps {
   focused: ResolvedInteractable | null;
   heldDrink: HeldDrink | null;
   locked: boolean;
-  mixerOpen: boolean;
+  modalOpen: boolean;
   busy: boolean;
   hasStarted: boolean;
   error: string | null;
   localNotice: string | null;
   onRequestLock: () => void;
+  onOpenPhone: () => void;
 }
 
 interface ObjectiveItem {
@@ -43,14 +44,19 @@ function getObjectives(
 
   if (run.phase === 'pregame') {
     list.push({
-      id: 'pre-drink',
-      text: hud.objPregameDrink,
-      done: run.stats.alcohol > 0 || run.turnCount >= 2,
+      id: 'plan',
+      text: run.plan === 'pending' ? '📱 [P] Elegí tu plan en el celular' : '📱 Plan elegido',
+      done: run.plan !== 'pending',
     });
     list.push({
-      id: 'friends',
-      text: hud.objMakeFriends,
-      done: run.stats.friends >= 2,
+      id: 'dni',
+      text: '🪪 Agarrá tu DNI (mesa de luz)',
+      done: run.hasId,
+    });
+    list.push({
+      id: 'ticket',
+      text: `🎟️ [P] Comprá la entrada QR ($${run.clubEntryFee})`,
+      done: run.hasTicket,
     });
     list.push({
       id: 'go-club',
@@ -83,17 +89,21 @@ export function GameHud({
   focused,
   heldDrink,
   locked,
-  mixerOpen,
+  modalOpen,
   busy,
   hasStarted,
   error,
   localNotice,
   onRequestLock,
+  onOpenPhone,
 }: GameHudProps) {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const isEs = locale === 'es';
   const objectives = getObjectives(run, t.game.hud);
   const { alcohol, hype, bladder, energy, cash, friends, score } = run.stats;
-  const showPauseOverlay = !locked && !run.pendingEvent && !mixerOpen;
+  const showPauseOverlay = !locked && !run.pendingEvent && !modalOpen;
+  const hasPhoneAlert =
+    run.plan === 'pending' || (!run.hasTicket && run.phase === 'pregame');
 
   const meters = [
     { key: 'alcohol', label: t.game.stats.alcohol, value: alcohol, suffix: '%', color: alcohol >= 75 ? '#ff3b5c' : '#ff9f1c' },
@@ -139,6 +149,21 @@ export function GameHud({
             <span>
               {t.game.stats.score}: {score}
             </span>
+          </div>
+          <div className="fps-chips">
+            <span className={run.hasId ? 'chip-ok' : ''}>
+              {run.hasId ? '🪪 DNI ✓' : '🪪 DNI ✕'}
+            </span>
+            <span className={run.hasTicket ? 'chip-ok' : ''}>
+              {run.hasTicket ? '🎟️ QR ✓' : '🎟️ QR ✕'}
+            </span>
+            <button
+              type="button"
+              className={`fps-phone-pill ${hasPhoneAlert ? 'is-alert' : ''}`}
+              onClick={onOpenPhone}
+            >
+              📱 [P] {isEs ? 'Celu' : 'Phone'}
+            </button>
           </div>
         </div>
       </div>

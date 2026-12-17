@@ -58,6 +58,7 @@ export function DanceFloorScene({ friends }: ZoneProps) {
   const lightARef = useRef<THREE.PointLight>(null);
   const lightBRef = useRef<THREE.PointLight>(null);
   const eqRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const ledBarRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
   const vipWallRef = useRef<THREE.MeshBasicMaterial>(null);
 
   useFrame(({ clock }) => {
@@ -77,6 +78,12 @@ export function DanceFloorScene({ friends }: ZoneProps) {
       const hue = 0.56 + Math.sin(t * 0.45) * 0.14; // electric cyan-blue <-> violet-magenta
       vipWallRef.current.color.setHSL(hue, 0.95, 0.52);
     }
+    // Animated RGB wave running along the curved LED ceiling tunnel
+    ledBarRefs.current.forEach((mat, idx) => {
+      if (!mat) return;
+      const hue = (0.5 + idx * 0.025 + t * 0.18) % 1;
+      mat.color.setHSL(hue, 1.0, 0.58);
+    });
     eqRefs.current.forEach((bar, idx) => {
       if (!bar) return;
       const scaleY = 0.45 + Math.abs(Math.sin(t * 5.2 + idx * 0.75)) * 1.6;
@@ -149,23 +156,58 @@ export function DanceFloorScene({ friends }: ZoneProps) {
         </mesh>
       </group>
 
-      {/* Main curved stage / DJ booth in the back */}
-      <group position={[0, 0, -8.5]}>
-        <ToonBox args={[10.2, 1.45, 3.2]} position={[0, 0.72, 0]} color="#0f172a" outline={false} />
-        {/* Bright horizontal cyan LED strip */}
-        <mesh position={[0, 1.38, 1.63]}>
-          <boxGeometry args={[10.3, 0.16, 0.08]} />
-          <meshBasicMaterial color="#00e5ff" />
-        </mesh>
-        {/* Upper white backdrop wall with backlit halo */}
-        <mesh position={[0, 4.1, -1.4]}>
-          <boxGeometry args={[11.2, 5.2, 0.2]} />
-          <meshStandardMaterial color="#0f1c3f" emissive="#1d4ed8" emissiveIntensity={0.35} />
-        </mesh>
+      {/* Curved RGB LED bar tunnel sweeping from ceiling down behind the DJ booth */}
+      {Array.from({ length: 18 }).map((_, i) => {
+        const z = 7.2 - i * 0.95;
+        const progress = i / 17;
+        const y = progress < 0.72 ? 8.3 - progress * 0.6 : 7.85 - (progress - 0.72) * 14.5;
+        const zPos = progress < 0.72 ? z : -9.55;
+        const width = progress < 0.72 ? 5.6 - progress * 0.8 : 5.0 - (progress - 0.72) * 2.2;
+        return (
+          <mesh key={i} position={[0, y, zPos]}>
+            <boxGeometry args={[width, 0.11, 0.14]} />
+            <meshBasicMaterial
+              ref={(el) => {
+                ledBarRefs.current[i] = el;
+              }}
+              color="#00e5ff"
+            />
+          </mesh>
+        );
+      })}
+
+      {/* Stepped pyramid DJ stage in the back (no branding) */}
+      <group position={[0, 0, -8.3]}>
+        {[0, 1, 2, 3, 4].map((step) => {
+          const w = 6.2 - step * 0.65;
+          const d = 3.2 - step * 0.42;
+          const y = step * 0.34 + 0.17;
+          return (
+            <group key={step}>
+              <mesh position={[0, y, 0]}>
+                <boxGeometry args={[w, 0.34, d]} />
+                <meshStandardMaterial color="#0b0f1e" roughness={0.45} metalness={0.3} />
+              </mesh>
+              <mesh position={[0, y + 0.15, d / 2 + 0.02]}>
+                <boxGeometry args={[w + 0.04, 0.06, 0.04]} />
+                <meshBasicMaterial color={step % 2 === 0 ? '#00e5ff' : '#a855f7'} />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Side accent LED wings */}
+        {[-3.9, 3.9].map((x) =>
+          [1.8, 2.5, 3.2].map((y) => (
+            <mesh key={`${x}-${y}`} position={[x, y, -1.25]}>
+              <boxGeometry args={[1.6, 0.08, 0.08]} />
+              <meshBasicMaterial color="#00e5ff" />
+            </mesh>
+          )),
+        )}
         {/* DJ decks & DJ */}
-        <ToonBox args={[3.2, 0.45, 1.0]} position={[0, 1.68, 0.4]} color="#090d1a" />
+        <ToonBox args={[2.6, 0.42, 0.85]} position={[0, 1.92, 0.15]} color="#070a14" />
         <StylizedCharacter
-          position={[0, 1.45, -0.3]}
+          position={[0, 1.7, -0.38]}
           shirtColor="#111827"
           skinColor="#e0ac69"
           hairColor="#09090b"

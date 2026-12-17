@@ -61,6 +61,7 @@ export const en: TranslationDictionary = {
     minutes: 'min',
     newFriend: '+1 new friend joined your squad',
     dangerWarning: "Warning! You're about to black out. Grab water or head to the patio.",
+    lookHint: '3D POV · Move mouse to look around',
     stats: {
       alcohol: 'Alcohol',
       hype: 'Hype',

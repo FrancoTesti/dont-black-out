@@ -1,8 +1,8 @@
 # Don't Black Out — Documento de Diseño (GDD + Arquitectura MVP)
 
-> **Estado:** En diseño (sin código aún)  
-> **Tipo:** Simulador web _sandbox_ por turnos en primera persona (POV)  
-> **Estética:** Ilustraciones estilizadas tipo _Telltale Games_ + efectos visuales dinámicos según el estado del jugador  
+> **Estado:** MVP jugable (backend + frontend 3D POV)  
+> **Tipo:** Simulador web _sandbox_ por turnos en primera persona (POV 3D)  
+> **Estética:** Escenas 3D _cel-shaded_ con contornos oscuros en **React Three Fiber / Three.js** (estilo _Telltale Games_) + efectos dinámicos de cámara y pantalla según el alcohol  
 > **Tono:** Divertido, absurdo, **consumo responsable** y _safe for work_ (sin violencia sexual ni contenido turbio)  
 > **Objetivo:** Arrancar la noche a las **22:00** y llegar a las **06:00** con el mayor **Hype** posible **sin quebrar** (_black out_).  
 > **Plataforma:** 100% navegador (PC y celular), desplegado en **Render**.  

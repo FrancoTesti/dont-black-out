@@ -59,6 +59,7 @@ export interface TranslationDictionary {
     minutes: string;
     newFriend: string;
     dangerWarning: string;
+    lookHint: string;
     stats: {
       alcohol: string;
       hype: string;

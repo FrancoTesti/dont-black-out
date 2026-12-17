@@ -186,6 +186,7 @@ export function PlayPage() {
             phase={run.phase}
             clock={run.clock}
             alcohol={run.stats.alcohol}
+            friends={run.stats.friends}
             lastMessage={run.lastMessage}
             madeNewFriend={run.madeNewFriend}
           />

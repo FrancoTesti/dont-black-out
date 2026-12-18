@@ -4,7 +4,7 @@ import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/context/LanguageContext';
 import type { RunView } from '@/types/api';
 import type { HeldDrink } from './scene/FirstPersonHand';
-import type { ResolvedInteractable } from './scene/interactables';
+import { isConsumeInteractable, type ResolvedInteractable } from './scene/interactables';
 
 interface GameHudProps {
   run: RunView;
@@ -12,6 +12,7 @@ interface GameHudProps {
   heldDrink: HeldDrink | null;
   inBed: boolean;
   inCombiSeat: boolean;
+  holdProgress: number;
   modalOpen: boolean;
   busy: boolean;
   error: string | null;
@@ -147,6 +148,7 @@ export function GameHud({
   heldDrink,
   inBed,
   inCombiSeat,
+  holdProgress,
   modalOpen,
   busy,
   error,
@@ -311,7 +313,7 @@ export function GameHud({
           <div className={`fps-crosshair ${focused ? 'is-active' : ''}`} aria-hidden="true" />
           {focused && (
             <div className={`fps-prompt ${focused.disabled ? 'is-disabled' : ''}`}>
-              <kbd>{t.game.hud.pressKey}</kbd>
+              <kbd>{isConsumeInteractable(focused) ? 'CLICK' : t.game.hud.pressKey}</kbd>
               <div className="fps-prompt-text">
                 <strong>{focused.label}</strong>
                 {focused.disabled ? (
@@ -321,6 +323,11 @@ export function GameHud({
                 )}
               </div>
               {busy && <span className="fps-busy-dot">…</span>}
+              {holdProgress > 0 && (
+                <div className="fps-hold-bar">
+                  <span style={{ width: `${Math.round(holdProgress * 100)}%` }} />
+                </div>
+              )}
             </div>
           )}
         </div>

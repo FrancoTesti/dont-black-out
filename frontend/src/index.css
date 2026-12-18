@@ -980,6 +980,11 @@ a {
   user-select: none;
 }
 
+.fps-stage.is-locked,
+.fps-stage.is-locked * {
+  cursor: none !important;
+}
+
 .fps-canvas-wrap {
   position: absolute;
   inset: -10px;
@@ -1164,6 +1169,26 @@ a {
   padding: 0.45rem 0.85rem;
   border-radius: 10px;
   white-space: nowrap;
+}
+
+.fps-prompt {
+  position: relative;
+  overflow: hidden;
+}
+
+.fps-hold-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.fps-hold-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent-alt);
 }
 
 .fps-prompt.is-disabled {

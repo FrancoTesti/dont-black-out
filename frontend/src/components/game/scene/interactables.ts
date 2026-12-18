@@ -1,4 +1,5 @@
 import type { GameZone, RunActionView, RunView, ZoneNpcView } from '@/types/api';
+import { isDrinkCode } from './drinkStyles';
 import { ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
 export type Vec3 = [number, number, number];
@@ -295,6 +296,29 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'fs-to-patio', kind: 'zone', targetCode: 'club_patio', position: [4.32, 0, 0.8], rotationY: -Math.PI / 2, visual: 'door', color: '#6fffe9', reach: 3.0 },
   ],
 };
+
+export const HOLD_INTERACT_MS = 650;
+
+/** Drinking / eating items: used with left mouse click. */
+export function isConsumeInteractable(item: {
+  kind: InteractableKind;
+  targetCode: string;
+}): boolean {
+  if (item.kind === 'mixer') return true;
+  return item.kind === 'action' && (isDrinkCode(item.targetCode) || item.targetCode === 'street-food');
+}
+
+/** Grabbing objects / opening doors: hold the E key. */
+export function isHoldInteractable(item: { kind: InteractableKind }): boolean {
+  return (
+    item.kind === 'pickup-id' ||
+    item.kind === 'zone' ||
+    item.kind === 'board-combi' ||
+    item.kind === 'exit-combi' ||
+    item.kind === 'club' ||
+    item.kind === 'open-phone'
+  );
+}
 
 export interface ResolvedInteractable extends SpotTemplate {
   label: string;

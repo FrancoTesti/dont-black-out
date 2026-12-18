@@ -1,3 +1,4 @@
+import { DrinkCluster } from './DrinkProps';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -181,6 +182,7 @@ export function CombiScene() {
       <group position={[0.95, 0, 1.25]}>
         <ToonBox args={[0.72, 0.78, 1.35]} position={[0, 0.39, 0]} color="#e11d48" />
         <ToonBox args={[0.76, 0.1, 1.4]} position={[0, 0.82, 0]} color="#f8fafc" />
+        <DrinkCluster position={[-0.1, 0.87, 0.2]} rotation={[0, Math.PI / 2, 0]} scale={0.9} />
         {/* Pulsing Bluetooth speaker */}
         <ToonBox
           args={[0.26, 0.18, 0.18]}

@@ -40,107 +40,84 @@ function DrinkMesh3D({
   const liquidColor = getBlendedLiquidColor(code, mixRatio);
   const clampedFill = Math.max(0.06, Math.min(1, fillRatio));
 
-  if (spec.shape === 'wine') {
-    return (
-      <group position={[0, 0.06, 0]}>
-        {/* Base & stem */}
-        <mesh position={[0, -0.09, 0]}>
-          <cylinderGeometry args={[0.04, 0.045, 0.008, 12]} />
-          <meshStandardMaterial color="#e8f4ff" transparent opacity={0.55} roughness={0.1} />
-        </mesh>
-        <mesh position={[0, -0.04, 0]}>
-          <cylinderGeometry args={[0.008, 0.008, 0.095, 8]} />
-          <meshStandardMaterial color="#e8f4ff" transparent opacity={0.55} roughness={0.1} />
-        </mesh>
-        {/* Bowl */}
-        <mesh position={[0, 0.04, 0]}>
-          <cylinderGeometry args={[0.045, 0.032, 0.09, 14, 1, true]} />
-          <meshStandardMaterial
-            color="#e8f4ff"
-            transparent
-            opacity={0.35}
-            roughness={0.08}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        {/* Wine liquid */}
-        <mesh position={[0, 0.002 + clampedFill * 0.032, 0]}>
-          <cylinderGeometry args={[0.039, 0.029, 0.068 * clampedFill, 12]} />
-          <meshStandardMaterial color={liquidColor} roughness={0.18} />
-        </mesh>
-      </group>
-    );
-  }
-
   if (spec.shape === 'can') {
+    const isBeer = code === 'beer';
     return (
       <group position={[0, 0.05, 0]}>
         <mesh>
-          <cylinderGeometry args={[0.038, 0.038, 0.145, 14]} />
-          <meshStandardMaterial color="#12141c" metalness={0.7} roughness={0.25} />
+          <cylinderGeometry args={[0.038, 0.038, 0.16, 16]} />
+          <meshStandardMaterial color={isBeer ? '#d7dde3' : '#12141c'} metalness={0.7} roughness={0.28} />
         </mesh>
-        <mesh position={[0, 0.01, 0]}>
-          <cylinderGeometry args={[0.039, 0.039, 0.045, 14]} />
-          <meshStandardMaterial color={liquidColor} emissive={liquidColor} emissiveIntensity={0.65} />
+        {/* lower body */}
+        <mesh position={[0, -0.04, 0]}>
+          <cylinderGeometry args={[0.0392, 0.0392, 0.075, 16]} />
+          <meshStandardMaterial color={isBeer ? '#f7c61a' : liquidColor} roughness={0.4} />
         </mesh>
-        <mesh position={[0, 0.074, 0]}>
-          <cylinderGeometry args={[0.036, 0.036, 0.005, 14]} />
-          <meshStandardMaterial color="#d0d8e0" metalness={0.85} roughness={0.15} />
+        {/* band */}
+        <mesh position={[0, 0.015, 0]}>
+          <cylinderGeometry args={[0.0394, 0.0394, 0.03, 16]} />
+          <meshStandardMaterial color={isBeer ? '#d3212c' : '#f8fafc'} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.082, 0]}>
+          <cylinderGeometry args={[0.034, 0.038, 0.006, 16]} />
+          <meshStandardMaterial color="#aab3bb" metalness={0.85} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.087, 0]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.003, 8]} />
+          <meshStandardMaterial color="#7d8791" metalness={0.8} roughness={0.3} />
         </mesh>
       </group>
     );
   }
 
-  const isPint = spec.shape === 'pint';
-  const isShot = spec.shape === 'shot';
-  const height = isPint ? 0.19 : isShot ? 0.12 : 0.175;
-  const rTop = isPint ? 0.048 : isShot ? 0.04 : 0.045;
-  const rBot = isPint ? 0.034 : isShot ? 0.034 : 0.036;
-  const liqH = (height - 0.025) * clampedFill;
-
+  // Generic red party jug for every other drink; the liquid colour changes.
+  const height = 0.21;
+  const rTop = 0.062;
+  const rBot = 0.05;
+  const liqH = (height - 0.03) * clampedFill;
   return (
     <group position={[0, 0.05, 0]}>
-      {/* Outer glass */}
       <mesh>
-        <cylinderGeometry args={[rTop, rBot, height, 14]} />
+        <cylinderGeometry args={[rTop, rBot, height, 16, 1, true]} />
         <meshStandardMaterial
-          color="#dff2ff"
+          color="#d62839"
           transparent
-          opacity={0.3}
-          roughness={0.08}
-          metalness={0.1}
+          opacity={0.7}
+          roughness={0.35}
+          side={THREE.DoubleSide}
         />
       </mesh>
-      {/* Liquid inside */}
+      <mesh position={[0, -height / 2 + 0.006, 0]}>
+        <cylinderGeometry args={[rBot, rBot, 0.012, 16]} />
+        <meshStandardMaterial color="#b71c2c" roughness={0.4} />
+      </mesh>
       <mesh position={[0, -height / 2 + 0.012 + liqH / 2, 0]}>
-        <cylinderGeometry args={[rTop * 0.88, rBot * 0.88, liqH, 12]} />
-        <meshStandardMaterial
-          color={liquidColor}
-          roughness={0.2}
-          transparent={code === 'water' || code === 'vodka'}
-          opacity={code === 'water' ? 0.72 : code === 'vodka' ? 0.8 : 0.96}
-        />
+        <cylinderGeometry args={[rBot + (rTop - rBot) * (liqH / height) * 0.9, rBot * 0.94, liqH, 14]} />
+        <meshStandardMaterial color={liquidColor} roughness={0.2} />
       </mesh>
-      {/* Foam (beer / fernet) */}
       {spec.foamColor && clampedFill > 0.12 && (
-        <mesh position={[0, -height / 2 + 0.012 + liqH + 0.011, 0]}>
-          <cylinderGeometry args={[rTop * 0.9, rTop * 0.86, 0.024, 12]} />
+        <mesh position={[0, -height / 2 + 0.012 + liqH + 0.008, 0]}>
+          <cylinderGeometry args={[rTop * 0.92, rTop * 0.9, 0.016, 14]} />
           <meshStandardMaterial color={spec.foamColor} roughness={0.85} />
         </mesh>
       )}
-      {/* Ice cubes */}
       {spec.ice && clampedFill > 0.2 && (
         <>
-          <mesh position={[-0.012, -height / 2 + 0.012 + liqH - 0.015, 0.008]} rotation={[0.4, 0.3, 0.2]}>
-            <boxGeometry args={[0.022, 0.02, 0.022]} />
-            <meshStandardMaterial color="#e8fbff" transparent opacity={0.78} roughness={0.1} />
+          <mesh position={[-0.015, -height / 2 + 0.012 + liqH - 0.01, 0.008]} rotation={[0.4, 0.3, 0.2]}>
+            <boxGeometry args={[0.024, 0.022, 0.024]} />
+            <meshStandardMaterial color="#e8fbff" transparent opacity={0.8} roughness={0.1} />
           </mesh>
-          <mesh position={[0.013, -height / 2 + 0.012 + liqH - 0.02, -0.006]} rotation={[-0.2, 0.7, 0.4]}>
-            <boxGeometry args={[0.02, 0.018, 0.02]} />
-            <meshStandardMaterial color="#e8fbff" transparent opacity={0.78} roughness={0.1} />
+          <mesh position={[0.016, -height / 2 + 0.012 + liqH - 0.014, -0.006]} rotation={[-0.2, 0.7, 0.4]}>
+            <boxGeometry args={[0.022, 0.02, 0.022]} />
+            <meshStandardMaterial color="#e8fbff" transparent opacity={0.8} roughness={0.1} />
           </mesh>
         </>
       )}
+      {/* handle */}
+      <mesh position={[rTop + 0.012, 0.01, 0]}>
+        <torusGeometry args={[0.04, 0.008, 6, 12, Math.PI]} />
+        <meshStandardMaterial color="#b71c2c" roughness={0.4} />
+      </mesh>
     </group>
   );
 }

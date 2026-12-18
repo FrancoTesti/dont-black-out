@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { speak, stopSpeaking, speechSupported, isVoiceMuted, setVoiceMuted } from '@/utils/speech';
 import { useLanguage } from '@/context/LanguageContext';
 import type { NpcDialogueView, NpcSubtopic, NpcTopic, ZoneNpcView } from '@/types/api';
 
@@ -266,6 +267,17 @@ export function NpcChatModal({
   const [round, setRound] = useState(0);
   const [talked, setTalked] = useState<string[]>(npc.talkedTopics);
   const resolving = useRef(false);
+  const [muted, setMuted] = useState(isVoiceMuted());
+
+  // Voice: read the visible subtitle aloud (free browser TTS).
+  useEffect(() => {
+    const lang = isEs ? 'es' : 'en';
+    if (phase === 'player') speak(playerLine, lang, 'player', true);
+    else if (phase === 'npc' || phase === 'reply' || phase === 'silence') speak(npcLine, lang, npc.id);
+    else if (phase === 'choose') stopSpeaking();
+  }, [phase, npcLine, playerLine, isEs, npc.id]);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const options = useMemo(() => buildOptions(npc.favoriteTopics ?? [], talked), [npc.id, round]);
@@ -280,14 +292,14 @@ export function NpcChatModal({
   // Greeting subtitle -> options
   useEffect(() => {
     if (phase !== 'npc') return;
-    const t = window.setTimeout(showChoices, 1800);
+    const t = window.setTimeout(showChoices, 3000);
     return () => window.clearTimeout(t);
   }, [phase, showChoices]);
 
   // After the NPC reply (or silence) -> next options
   useEffect(() => {
     if (phase !== 'reply' && phase !== 'silence') return;
-    const t = window.setTimeout(showChoices, 3200);
+    const t = window.setTimeout(showChoices, 6500);
     return () => window.clearTimeout(t);
   }, [phase, showChoices]);
 
@@ -401,6 +413,19 @@ export function NpcChatModal({
               )}
             </small>
           </div>
+          {speechSupported && (
+            <button
+              type="button"
+              className="phone-close-btn"
+              title={isEs ? 'Voz' : 'Voice'}
+              onClick={() => {
+                setVoiceMuted(!muted);
+                setMuted(!muted);
+              }}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+          )}
           <button type="button" className="phone-close-btn" onClick={onClose}>
             ✕
           </button>

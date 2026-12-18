@@ -15,6 +15,7 @@ import { BouncerDoorModal } from './BusRideModal';
 import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
 import { NpcChatModal } from './NpcChatModal';
+import { PauseMenu } from './PauseMenu';
 import { PhoneModal } from './PhoneModal';
 import {
   playDanceSound,
@@ -108,6 +109,7 @@ export function SceneView({
   const [isPointerLocked, setIsPointerLocked] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
+  const [pauseOpen, setPauseOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [bouncerOpen, setBouncerOpen] = useState(false);
@@ -121,7 +123,7 @@ export function SceneView({
     [activeNpcId, run.zoneNpcs],
   );
 
-  const anyModalOpen = mixerOpen || phoneOpen || bouncerOpen || Boolean(activeNpc);
+  const anyModalOpen = pauseOpen || mixerOpen || phoneOpen || bouncerOpen || Boolean(activeNpc);
   const focusedRef = useRef<ResolvedInteractable | null>(null);
   const busyRef = useRef(busy);
   const heldRef = useRef<HeldDrink | null>(null);
@@ -195,9 +197,15 @@ export function SceneView({
     ],
   );
 
+  const wasLockedRef = useRef(false);
+  const modalBlockRef = useRef(false);
   useEffect(() => {
     const syncLock = () => {
-      setIsPointerLocked(document.pointerLockElement === stageRef.current);
+      const locked = document.pointerLockElement === stageRef.current;
+      setIsPointerLocked(locked);
+      // Losing the pointer lock with nothing else open (Esc) opens the pause menu.
+      if (!locked && wasLockedRef.current && !modalBlockRef.current) setPauseOpen(true);
+      wasLockedRef.current = locked;
     };
     document.addEventListener('pointerlockchange', syncLock);
     return () => {
@@ -210,7 +218,6 @@ export function SceneView({
   }, []);
 
   const lockPointerRef = useRef<() => void>(() => {});
-  const modalBlockRef = useRef(false);
   modalBlockRef.current = anyModalOpen || Boolean(run.pendingEvent);
 
   // Whenever a modal opens, release the pointer so the cursor is usable.
@@ -560,6 +567,7 @@ export function SceneView({
       unlockGameAudio();
       if (e.code === 'Escape' && anyModalOpen) {
         e.preventDefault();
+        if (pauseOpen) setPauseOpen(false);
         if (phoneOpen) setPhoneOpen(false);
         if (mixerOpen) setMixerOpen(false);
         if (bouncerOpen) setBouncerOpen(false);
@@ -722,6 +730,8 @@ export function SceneView({
           onClose={closePhone}
         />
       )}
+
+      {pauseOpen && <PauseMenu onResume={() => setPauseOpen(false)} />}
 
       {activeNpc && (
         <NpcChatModal

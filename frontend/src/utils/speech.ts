@@ -1,15 +1,21 @@
 // Free text-to-speech using the browser's built-in Web Speech API.
-const MUTE_KEY = 'dbo-voice-muted';
+import { getSettings, updateSettings } from './settings';
 
 export const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function isVoiceMuted(): boolean {
-  return localStorage.getItem(MUTE_KEY) === '1';
+  return !getSettings().voiceEnabled;
 }
 
 export function setVoiceMuted(muted: boolean): void {
-  localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  updateSettings({ voiceEnabled: !muted });
   if (muted) stopSpeaking();
+}
+
+export function voiceStatus(lang: 'es' | 'en'): string {
+  if (!speechSupported) return 'unsupported';
+  const v = pickVoice(lang);
+  return v ? `${v.name} (${v.lang})` : 'none';
 }
 
 // Preferred locales, best first. Argentine Spanish when the system has it.
@@ -55,6 +61,7 @@ export function speak(text: string, lang: 'es' | 'en', speakerId: string, isPlay
   u.lang = voice?.lang ?? (lang === 'es' ? 'es-AR' : 'en-US');
   const h = hash(speakerId);
   u.pitch = isPlayer ? 0.9 : 0.8 + (h % 7) * 0.08; // 0.8 - 1.28
+  u.volume = getSettings().voiceVolume;
   u.rate = isPlayer ? 1.05 : 0.95 + ((h >> 3) % 4) * 0.04;
   window.speechSynthesis.speak(u);
 }

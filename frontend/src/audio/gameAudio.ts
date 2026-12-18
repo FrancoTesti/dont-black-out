@@ -22,6 +22,12 @@ export function unlockGameAudio() {
   getContext();
 }
 
+import { getSettings } from '@/utils/settings';
+
+function master(): number {
+  return getSettings().masterVolume;
+}
+
 function tone(
   frequency: number,
   duration: number,
@@ -41,7 +47,7 @@ function tone(
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
   }
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * master()), now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   oscillator.connect(gain);
@@ -84,7 +90,7 @@ function noiseBurst(
   const gain = ctx.createGain();
   const now = ctx.currentTime;
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * master()), now + 0.008);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   source.connect(filter);

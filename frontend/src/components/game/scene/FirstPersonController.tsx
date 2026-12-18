@@ -15,6 +15,8 @@ const BED_GETUP_POSITION: [number, number] = [-0.42, -1.35];
 const COMBI_SEAT_EYE_HEIGHT = 1.16;
 const COMBI_SEAT_POSITION: [number, number] = [-0.92, 1.35];
 const COMBI_STAND_POSITION: [number, number] = [0, 1.35];
+import { getSettings } from '@/utils/settings';
+
 const LOOK_SENSITIVITY = 0.0022;
 const BASE_SPEED = 3.8;
 
@@ -197,8 +199,9 @@ export function FirstPersonController({
       const isLocked = Boolean(document.pointerLockElement);
       const isDragging = e.buttons === 1;
       if (!isLocked && !isDragging) return;
-      yawRef.current -= e.movementX * LOOK_SENSITIVITY;
-      pitchRef.current -= e.movementY * LOOK_SENSITIVITY;
+      const cfg = getSettings();
+      yawRef.current -= e.movementX * LOOK_SENSITIVITY * cfg.sensitivity;
+      pitchRef.current -= e.movementY * LOOK_SENSITIVITY * cfg.sensitivity * (cfg.invertY ? -1 : 1);
       pitchRef.current = Math.max(-1.15, Math.min(1.15, pitchRef.current));
     };
 

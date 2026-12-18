@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { getSettings, subscribeSettings } from '@/utils/settings';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -158,6 +160,7 @@ export function GameHud({
   onLeaveCombiSeat,
 }: GameHudProps) {
   const { locale, t } = useLanguage();
+  const showHint = useSyncExternalStore(subscribeSettings, () => getSettings().showControlsHint);
   const isEs = locale === 'es';
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -387,7 +390,7 @@ export function GameHud({
           ))}
         </div>
 
-        <p className="fps-controls-strip">{t.game.hud.controlsHint}</p>
+        {showHint && <p className="fps-controls-strip">{t.game.hud.controlsHint}</p>}
       </div>
     </div>
   );

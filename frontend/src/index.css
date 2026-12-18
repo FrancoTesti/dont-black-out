@@ -2250,3 +2250,23 @@ a {
   text-decoration: underline;
 }
 @keyframes tt-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Pause menu / options ---------- */
+.pm-backdrop { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5, 4, 12, 0.72); backdrop-filter: blur(4px); }
+.pm-card { width: min(92vw, 30rem); display: flex; flex-direction: column; gap: 0.7rem; padding: 1.4rem 1.5rem; border-radius: 1rem; background: rgba(21, 19, 36, 0.92); border: 1px solid var(--surface-border); }
+.pm-title { margin: 0; text-align: center; letter-spacing: 0.3em; font-size: 1.5rem; color: var(--ink); }
+.pm-sub { margin: 0 0 0.4rem; text-align: center; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.15em; }
+.pm-btn { padding: 0.75rem 1rem; border-radius: 0.6rem; border: 1px solid var(--surface-border); background: var(--surface-alt); color: var(--ink); font-weight: 800; letter-spacing: 0.18em; cursor: pointer; }
+.pm-btn:hover { border-color: var(--accent-alt); }
+.pm-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pm-tabs { display: flex; gap: 0.5rem; justify-content: center; }
+.pm-tabs button { padding: 0.4rem 0.9rem; border-radius: 0.5rem; border: 1px solid var(--surface-border); background: var(--surface-alt); color: var(--ink); font-weight: 700; cursor: pointer; }
+.pm-tabs button.is-on { background: var(--accent-alt); color: #06121a; border-color: var(--accent-alt); }
+.pm-row { display: grid; grid-template-columns: 1fr 9rem 3.2rem; align-items: center; gap: 0.6rem; color: var(--ink); font-size: 0.92rem; }
+.pm-row b { text-align: right; }
+.pm-row input[type='checkbox'] { justify-self: end; grid-column: 2 / 4; width: 1.2rem; height: 1.2rem; accent-color: var(--accent-alt); }
+.pm-mini { grid-column: 2 / 4; justify-self: end; padding: 0.35rem 0.8rem; border-radius: 0.5rem; border: 1px solid var(--accent-alt); background: transparent; color: var(--accent-alt); font-weight: 700; cursor: pointer; }
+.pm-mini:disabled { opacity: 0.4; cursor: not-allowed; }
+.pm-hint { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.pm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.4rem; }
+.pm-actions .pm-btn { font-size: 0.75rem; letter-spacing: 0.1em; }

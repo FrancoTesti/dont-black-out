@@ -44,19 +44,32 @@ export async function api<T>(
     headers['X-Guest-Token'] = options.guestToken;
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers,
-      signal: options.signal,
-      ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
+  const maxAttempts = 4;
+  let response: Response | null = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await fetch(`/api${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers,
+        signal: options.signal,
+        ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
+      });
+      if (![502, 503, 504].includes(response.status) || attempt === maxAttempts) {
+        break;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      if (attempt === maxAttempts) {
+        throw new ApiError(0, 'Network error. Could not reach the server.');
+      }
     }
+    await new Promise((resolve) => window.setTimeout(resolve, 750));
+  }
+
+  if (!response) {
     throw new ApiError(0, 'Network error. Could not reach the server.');
   }
 

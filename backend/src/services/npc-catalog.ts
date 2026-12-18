@@ -1,4 +1,4 @@
-import type { GameZone, NpcTopic } from '../types/game';
+import type { GameZone, NpcSubtopic, NpcTopic } from '../types/game';
 import type { LocalizedText } from '../types/i18n';
 
 export interface TopicReaction {
@@ -647,19 +647,321 @@ export function getNpcProfile(npcId: string): NpcProfile | undefined {
   return NPC_PROFILES[npcId];
 }
 
+const SUBTOPIC_LINES: Record<
+  NpcSubtopic,
+  {
+    isRude?: boolean;
+    playerLine: LocalizedText;
+    favReply: LocalizedText;
+    neutralReply: LocalizedText;
+  }
+> = {
+  uni_career: {
+    playerLine: {
+      es: '¿Qué carrera estás estudiando y en qué año andás?',
+      en: 'What degree are you studying and what year are you in?',
+    },
+    favReply: {
+      es: '¡Estoy a mitad de carrera metiéndole con todo! Re exigente pero me encanta lo que estudio.',
+      en: 'Halfway through my degree grinding hard! Super demanding, though I genuinely love it.',
+    },
+    neutralReply: {
+      es: 'Ahí ando cursando de a poco, tratando de llevar las materias al día sin volverme loco.',
+      en: 'Taking classes bit by bit, trying to stay on track without losing my mind.',
+    },
+  },
+  uni_exams: {
+    playerLine: {
+      es: 'No doy más con los parciales, los finales y las cátedras filtro este cuatri.',
+      en: 'Midterms, finals and weed-out professors are destroying me this semester.',
+    },
+    favReply: {
+      es: '¡Hermano, te juro que dormí cuatro horas toda la semana estudiando! Necesitaba salir hoy sí o sí.',
+      en: 'I swear I slept four hours a night all week cramming! Needed tonight out so badly.',
+    },
+    neutralReply: {
+      es: 'Uff mal ahí, época de parciales es durísima. Hoy desconectá un rato la cabeza.',
+      en: 'Oof rough, exam season is brutal. Unplug your brain for a bit tonight.',
+    },
+  },
+  uni_future: {
+    playerLine: {
+      es: '¿Cómo ves el tema proyectos, pasantías e inteligencia artificial en lo tuyo?',
+      en: 'How are you feeling about projects, internships and AI in your field?',
+    },
+    favReply: {
+      es: '¡Altísimo tema! Estoy armando un proyecto propio para el portfolio así salgo bien parado en entrevistas.',
+      en: 'Great topic! I am building a solo portfolio project right now to stand out in interviews.',
+    },
+    neutralReply: {
+      es: 'Está cambiando todo rapidísimo, hay que ir aprendiendo sobre la marcha.',
+      en: 'Everything is changing super fast, gotta keep learning as we go.',
+    },
+  },
+  uni_mock: {
+    isRude: true,
+    playerLine: {
+      es: 'Igual lo que estudiás vos es puro chamuyo, esa carrera se aprueba sin abrir un libro.',
+      en: 'What you study is total fluff anyway, anyone passes that degree without opening a book.',
+    },
+    favReply: {
+      es: '¿Perdón? No tenés ni idea de las noches sin dormir que lleva, bajate del poni payaso.',
+      en: 'Excuse me? You have zero clue how many sleepless nights it takes, get off your high horse.',
+    },
+    neutralReply: {
+      es: '¿Qué te hacés el vivo bardeando así de gratis? Cero códigos tenés.',
+      en: 'Why are you acting cocky insulting people for no reason? Zero class.',
+    },
+  },
+  fb_match: {
+    playerLine: {
+      es: '¿Viste cómo se definió el partido de esta fecha en el descuento? Una locura.',
+      en: 'Did you see that stoppage-time winner in this week’s match? Unreal.',
+    },
+    favReply: {
+      es: '¡Tremendo partidazo! Cuando entró esa pelota en el minuto noventa se me paró el corazón.',
+      en: 'Insane match! When that ball went in at the ninetieth minute my heart stopped.',
+    },
+    neutralReply: {
+      es: 'Vi el resumen nomás, estuvo picante el final por lo que contaron.',
+      en: 'Only caught the highlights, looked like a wild finish though.',
+    },
+  },
+  fb_argentina: {
+    playerLine: {
+      es: 'La Selección Argentina es lo más grande que hay, te emociona siempre.',
+      en: 'The Argentine National Team is the greatest thing ever, pure goosebumps.',
+    },
+    favReply: {
+      es: '¡Olvidate papá! Campeones del mundo, cada vez que veo los goles se me pone la piel de gallina.',
+      en: 'World champions baby! Every single time I rewatch those goals I still get chills.',
+    },
+    neutralReply: {
+      es: 'En eso coincidimos todos, cuando juega la Selección es fiesta nacional.',
+      en: 'Everyone agrees on that one, whenever the national team plays it is a holiday.',
+    },
+  },
+  fb_f5: {
+    playerLine: {
+      es: 'Hay que organizar un fútbol 5 en la semana, falta uno que corra arriba.',
+      en: 'We need to set up a 5-a-side match this week, need one more striker.',
+    },
+    favReply: {
+      es: '¡Contá conmigo de una! Juego de ocho o arriba, avisame día y cancha y estoy.',
+      en: 'Count me in! Just tell me the pitch and time and I am lacing up.',
+    },
+    neutralReply: {
+      es: 'Jajaja soy de madera jugando pero para el tercer tiempo me anoto.',
+      en: 'Haha I have two left feet on the pitch, count me in for post-game pizza though.',
+    },
+  },
+  fb_mock: {
+    isRude: true,
+    playerLine: {
+      es: 'Tu cuadro es amarguísimo hermano, son una heladera llena de pecho fríos.',
+      en: 'Your club is pathetic man, stadium full of chokers with zero passion.',
+    },
+    favReply: {
+      es: '¿Qué boqueás de mi equipo salame? Lavate la boca antes de hablar así que acá se pudre.',
+      en: 'Talking trash about my club? Watch your mouth right now before this gets ugly.',
+    },
+    neutralReply: {
+      es: 'Pará fantasma, ¿qué saltás a bardear así de la nada?',
+      en: 'Chill out clown, why are you picking a fight out of nowhere?',
+    },
+  },
+  sch_trip: {
+    playerLine: {
+      es: 'Las anécdotas del viaje de egresados a Bariloche no las supera nada.',
+      en: 'Nothing ever tops graduation-trip stories from Bariloche.',
+    },
+    favReply: {
+      es: '¡Jajaja cinco noches seguidas sin dormir con todo el curso! La mejor semana lejos.',
+      en: 'Haha five straight nights with zero sleep and the whole class! Best week ever.',
+    },
+    neutralReply: {
+      es: 'Qué lindas épocas aquellas, éramos re chicos y todo nos parecía gigante.',
+      en: 'Good old days honestly, everything felt larger than life back then.',
+    },
+  },
+  sch_teachers: {
+    playerLine: {
+      es: '¿Te acordás cuando nos rateábamos o zafábamos de pasar al pizarrón?',
+      en: 'Remember praying the teacher wouldn’t call you up to the chalkboard?',
+    },
+    favReply: {
+      es: '¡Me acuerdo sentarme bien atrás haciéndome el invisible! Qué adrenalina cuando abría la lista.',
+      en: 'Sitting in the back row trying to turn invisible when the roll book opened! Classic.',
+    },
+    neutralReply: {
+      es: 'Jajaja sí, siempre había un profesor que daba miedo hasta respirar.',
+      en: 'Haha yeah, every school had that one terrifying teacher.',
+    },
+  },
+  sch_nostalgia: {
+    playerLine: {
+      es: 'Cómo se extraña la secundaria cuando la única preocupación era el recreo.',
+      en: 'Wild how much you miss school days when recess was your biggest worry.',
+    },
+    favReply: {
+      es: '¡Totalmente! Volvería un viernes a la tarde con los pibes del colegio sin pensarlo.',
+      en: 'So true! I would relive one Friday afternoon with the old school crew in a heartbeat.',
+    },
+    neutralReply: {
+      es: 'Estaba bueno, aunque tener tu propia plata ahora también tiene lo suyo.',
+      en: 'It was nice, though having adult freedom now has its perks too.',
+    },
+  },
+  sch_mock: {
+    isRude: true,
+    playerLine: {
+      es: 'Tenés una cara de que en la escuela eras el buchón que entregaba a todo el curso.',
+      en: 'You look just like the class snitch everyone hated in high school.',
+    },
+    favReply: {
+      es: '¿A quién le decís buchón, bobo? Seguí hablando así y vemos quién cobra.',
+      en: 'Who are you calling a snitch, idiot? Keep talking and see what happens.',
+    },
+    neutralReply: {
+      es: 'Cualquiera lo que acabás de tirar, re desubicado.',
+      en: 'Way out of line saying something like that.',
+    },
+  },
+  mus_dj: {
+    playerLine: {
+      es: '¡Tremendo cómo suena este set debajo del túnel de luces LED!',
+      en: 'This DJ set hits crazy hard right under the RGB LED tunnel!',
+    },
+    favReply: {
+      es: '¡La rompió toda con ese enganchado! Mirá cómo levantó a toda la pista de golpe.',
+      en: 'That transition was filthy! Look how the whole dance floor just exploded.',
+    },
+    neutralReply: {
+      es: 'Sí, la puesta de luces de este boliche está a otro nivel.',
+      en: 'Yeah, the lighting rig in this club is seriously next level.',
+    },
+  },
+  mus_taste: {
+    playerLine: {
+      es: '¿Qué música solés escuchar vos en la previa antes de salir?',
+      en: 'What music do you put on during the pre-game before heading out?',
+    },
+    favReply: {
+      es: 'Arranco tranqui con rock nacional o electrónica suave y después cachengue al palo.',
+      en: 'Start smooth with Argentine rock or house, then full party classics before leaving.',
+    },
+    neutralReply: {
+      es: 'Un poco de todo mientras tenga buen ritmo para levantar la noche.',
+      en: 'A little bit of everything as long as it keeps the energy up.',
+    },
+  },
+  mus_dance: {
+    playerLine: {
+      es: '¡Vamos a tirar unos pasos con el grupo ahora que suena este temazo!',
+      en: 'Come hit the floor with our group while this banger is playing!',
+    },
+    favReply: {
+      es: '¡De una, vamos! Prohibido quedarse parado con este tema.',
+      en: 'Say less, let us go! Standing still during this song is illegal.',
+    },
+    neutralReply: {
+      es: 'Dale, un par de temas me prendo.',
+      en: 'Sure, I am down for a couple tracks.',
+    },
+  },
+  mus_mock: {
+    isRude: true,
+    playerLine: {
+      es: 'Che bailás durísimo, tenés menos ritmo que una heladera desenchufada.',
+      en: 'Man you dance stiff as a board, zero rhythm whatsoever.',
+    },
+    favReply: {
+      es: '¿Quién te pidió opinión fantasma? Tomátelas de acá antes de que tengamos un problema.',
+      en: 'Who asked you clown? Get out of my face before we have a real problem.',
+    },
+    neutralReply: {
+      es: 'Qué mala onda gratuita tenés encima che.',
+      en: 'Such unnecessary bad energy from you man.',
+    },
+  },
+  vibe_compliment: {
+    playerLine: {
+      es: '¡Qué buena energía tenés! Re piola haberse puesto a charlar con vos.',
+      en: 'You have awesome energy! Really cool bumping into you tonight.',
+    },
+    favReply: {
+      es: '¡Igualmente che! Da gusto cruzarse gente con tan buena onda en el boliche.',
+      en: 'Right back at you! Refreshing meeting genuinely chill people out here.',
+    },
+    neutralReply: {
+      es: '¡Gracias! La verdad que sí, re buena onda.',
+      en: 'Thanks! Yeah, super chill chatting with you.',
+    },
+  },
+  vibe_joke: {
+    playerLine: {
+      es: 'No sabés lo que nos costó organizar esta salida en el grupo de WhatsApp hoy.',
+      en: 'You wouldn’t believe the chaos in our group chat trying to organize tonight.',
+    },
+    favReply: {
+      es: '¡Jajaja en todos los grupos pasa igual! Hasta último momento nadie confirma nada.',
+      en: 'Haha every squad chat is identical! Nobody confirms until ten minutes before leaving.',
+    },
+    neutralReply: {
+      es: 'Jajaja clásico, organizar una salida siempre es un parto.',
+      en: 'Haha classic, getting everyone out the door is always a mission.',
+    },
+  },
+  vibe_toast: {
+    playerLine: {
+      es: '¡Por llegar enteros a las seis de la mañana sin que nadie quiebre!',
+      en: 'Here is to making it to 6 AM in one piece without anyone blacking out!',
+    },
+    favReply: {
+      es: '¡Amén a eso! Con cabeza, amigos cerca y un vaso de agua en el medio llegamos sobrados.',
+      en: 'Amen to that! Pacing ourselves with friends and water breaks, we got this.',
+    },
+    neutralReply: {
+      es: '¡Salud! Esa es la regla número uno de la noche.',
+      en: 'Cheers! Rule number one of the night right there.',
+    },
+  },
+  rude_direct: {
+    isRude: true,
+    playerLine: {
+      es: 'Qué embole hablar con vos, encima mirá la facha espantosa que trajiste hoy.',
+      en: 'Talking to you is a bore, and look at that awful outfit you wore tonight.',
+    },
+    favReply: {
+      es: '¿Qué te pasa salame? ¿A quién te comiste para hablarme así? Mirá que acá se pudre todo eh.',
+      en: 'What is your problem? Who do you think you are talking to me like that? Back off right now.',
+    },
+    neutralReply: {
+      es: 'Pará un cambio, ¿qué te pasa? Cero necesidad de tirar esa mala leche.',
+      en: 'Whoa chill out, what is wrong with you? Zero need for that disrespect.',
+    },
+  },
+};
+
 export function evaluateNpcTopicExchange(
   profile: NpcProfile,
   topic: NpcTopic,
   alreadyTalkedTopic: boolean,
   alcohol: number,
+  subtopic?: NpcSubtopic,
 ): TopicReaction {
-  const playerLine = DEFAULT_PLAYER_LINES[topic];
+  const sub = subtopic ? SUBTOPIC_LINES[subtopic] : undefined;
+  const playerLine = sub ? sub.playerLine : DEFAULT_PLAYER_LINES[topic];
+  const isRude = topic === 'rude' || Boolean(sub?.isRude);
 
-  if (topic === 'rude') {
+  if (isRude) {
     const drop =
       profile.temperament === 'hothead' ? -42 : profile.temperament === 'normal' ? -34 : -28;
-    const reply: LocalizedText =
-      profile.temperament === 'hothead'
+    const reply: LocalizedText = sub
+      ? profile.temperament === 'hothead'
+        ? sub.favReply
+        : sub.neutralReply
+      : profile.temperament === 'hothead'
         ? {
             es: '¿Qué te pasa salame? ¿A quién te comiste para hablarme así? Mirá que acá se pudre todo eh.',
             en: 'What is your problem? Who do you think you are talking to me like that? Back off right now.',
@@ -682,40 +984,23 @@ export function evaluateNpcTopicExchange(
       hypeDelta: -2,
       playerLine,
       reply: {
-        es: 'Che, literalmente me acabás de decir lo mismo recién jajaja, cambiá de tema.',
-        en: 'Hey, you literally just told me that a minute ago haha, switch the topic.',
+        es: 'Che, literalmente me acabás de decir eso mismo recién jajaja, cambiá el disco.',
+        en: 'Hey, you literally just told me that exact thing haha, switch it up.',
       },
     };
   }
 
   const drunkPenalty = alcohol >= 68 ? -8 : 0;
-  const custom = profile.customReplies?.[topic];
+  const custom = !sub ? profile.customReplies?.[topic] : undefined;
 
   if (profile.favoriteTopics.includes(topic)) {
-    const reply: LocalizedText = custom ?? {
-      es:
-        topic === 'football'
-          ? '¡Mal! Qué lindo hablar de fútbol con alguien que entiende del tema, te re banco.'
-          : topic === 'university'
-            ? '¡Tal cual! La cursada está pesadísima pero charlar esto con buena onda te sube el ánimo.'
-            : topic === 'school'
-              ? '¡Jajaja qué recuerdos! Las anécdotas de la secundaria son insuperables.'
-              : topic === 'music'
-                ? '¡Temazo tras temazo! Se nota que tenés re buen oído para la música.'
-                : '¡Qué crack que sos! Me caíste diez puntos posta.',
-      en:
-        topic === 'football'
-          ? 'For real! Awesome talking football with someone who actually knows ball.'
-          : topic === 'university'
-            ? 'Totally! Uni has been intense lately, great meeting someone who gets it.'
-            : topic === 'school'
-              ? 'Haha such good memories! High school stories never get old.'
-              : topic === 'music'
-                ? 'Banger after banger! You seriously know good music.'
-                : 'You have awesome energy! Really glad we started chatting.',
-    };
+    const reply: LocalizedText = sub?.favReply ??
+      custom ?? {
+        es: '¡Qué crack que sos! Me encanta charlar de esto con buena onda.',
+        en: 'Awesome energy! Love talking about this stuff tonight.',
+      };
     return {
-      affinityDelta: 20 + drunkPenalty,
+      affinityDelta: 19 + drunkPenalty,
       hypeDelta: 8,
       playerLine,
       reply:
@@ -730,11 +1015,11 @@ export function evaluateNpcTopicExchange(
 
   if (profile.dislikedTopics.includes(topic)) {
     const reply: LocalizedText = custom ?? {
-      es: 'Mmm la verdad ese tema me re embolia un poco hoy, hablemos de otra cosa jajaja.',
+      es: 'Mmm la verdad ese tema me embolia un toque hoy, hablemos de otra cosa jajaja.',
       en: 'Honestly not really into that topic tonight, let us talk about something else haha.',
     };
     return {
-      affinityDelta: -8 + drunkPenalty,
+      affinityDelta: -7 + drunkPenalty,
       hypeDelta: 0,
       playerLine,
       reply,
@@ -742,12 +1027,13 @@ export function evaluateNpcTopicExchange(
   }
 
   return {
-    affinityDelta: 10 + drunkPenalty,
+    affinityDelta: 11 + drunkPenalty,
     hypeDelta: 5,
     playerLine,
-    reply: custom ?? {
-      es: 'Sí, re bien por suerte. Se re presta la noche para charlar un rato.',
-      en: 'Yeah, pretty cool honestly. Great vibe tonight to hang out and chat.',
-    },
+    reply: sub?.neutralReply ??
+      custom ?? {
+        es: 'Sí, re bien por suerte. Se re presta la noche para charlar un rato.',
+        en: 'Yeah, pretty cool honestly. Great vibe tonight to hang out and chat.',
+      },
   };
 }

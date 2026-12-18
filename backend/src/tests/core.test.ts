@@ -44,4 +44,13 @@ describe('NPC topic conversations & affinity', () => {
     const rude = evaluateNpcTopicExchange(santi, 'rude', false, 0);
     expect(rude.affinityDelta).toBeLessThanOrEqual(-25);
   });
+
+  it('uses distinct football subtopics for longer conversations', () => {
+    const santi = getNpcProfile('santi')!;
+    const match = evaluateNpcTopicExchange(santi, 'football', false, 0, 'fb_match');
+    const nationalTeam = evaluateNpcTopicExchange(santi, 'football', false, 0, 'fb_argentina');
+
+    expect(match.playerLine.es).not.toBe(nationalTeam.playerLine.es);
+    expect(match.reply.es).not.toBe(nationalTeam.reply.es);
+  });
 });

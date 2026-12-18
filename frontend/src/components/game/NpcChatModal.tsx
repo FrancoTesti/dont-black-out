@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import type { NpcDialogueView, NpcTopic, ZoneNpcView } from '@/types/api';
+import type { NpcDialogueView, NpcSubtopic, NpcTopic, ZoneNpcView } from '@/types/api';
 
 interface NpcChatModalProps {
   npc: ZoneNpcView;
   busy: boolean;
   heldDrinkName?: string | null;
   onShareDrink?: (npcId: string) => Promise<string | null>;
-  onSelectTopic: (npcId: string, topic: NpcTopic) => Promise<NpcDialogueView | null>;
+  onSelectTopic: (
+    npcId: string,
+    topic: NpcTopic,
+    subtopic?: NpcSubtopic,
+  ) => Promise<NpcDialogueView | null>;
   onClose: () => void;
 }
 
@@ -19,7 +23,12 @@ interface ChatTurn {
   fightTriggered: boolean;
 }
 
-function getMoodLabel(affinity: number, hostile: boolean, befriended: boolean, isEs: boolean): string {
+function getMoodLabel(
+  affinity: number,
+  hostile: boolean,
+  befriended: boolean,
+  isEs: boolean,
+): string {
   if (hostile) return isEs ? '⚠️ Todo mal / Bronca' : '⚠️ Hostile';
   if (befriended) return isEs ? '★ Amigo del grupo' : '★ Squad Friend';
   if (affinity >= 70) return isEs ? '😄 Le caés re bien' : '😄 Loves your vibe';
@@ -49,12 +58,124 @@ export function NpcChatModal({
   const [lastDelta, setLastDelta] = useState<number | null>(null);
   const [shaking, setShaking] = useState(false);
 
-  const topics: Array<{ code: NpcTopic; icon: string; labelEs: string; labelEn: string; rude?: boolean }> = [
+  const topics: Array<{
+    code: NpcTopic;
+    subtopic?: NpcSubtopic;
+    icon: string;
+    labelEs: string;
+    labelEn: string;
+    rude?: boolean;
+  }> = [
     { code: 'football', icon: '⚽', labelEs: 'Fútbol', labelEn: 'Football' },
+    {
+      code: 'football',
+      subtopic: 'fb_match',
+      icon: '🏟️',
+      labelEs: 'El partido de la fecha',
+      labelEn: 'This week’s match',
+    },
+    {
+      code: 'football',
+      subtopic: 'fb_argentina',
+      icon: '🇦🇷',
+      labelEs: 'La Selección',
+      labelEn: 'The national team',
+    },
+    {
+      code: 'football',
+      subtopic: 'fb_f5',
+      icon: '🥅',
+      labelEs: 'Armar un fútbol 5',
+      labelEn: 'Set up a 5-a-side game',
+    },
     { code: 'university', icon: '🎓', labelEs: 'Universidad / Facu', labelEn: 'University' },
+    {
+      code: 'university',
+      subtopic: 'uni_career',
+      icon: '📚',
+      labelEs: 'Qué carrera estudia',
+      labelEn: 'Their degree',
+    },
+    {
+      code: 'university',
+      subtopic: 'uni_exams',
+      icon: '📝',
+      labelEs: 'Parciales y finales',
+      labelEn: 'Exams and finals',
+    },
+    {
+      code: 'university',
+      subtopic: 'uni_future',
+      icon: '🚀',
+      labelEs: 'Proyectos y futuro',
+      labelEn: 'Projects and the future',
+    },
     { code: 'school', icon: '🏫', labelEs: 'Escuela / Secundaria', labelEn: 'High School' },
+    {
+      code: 'school',
+      subtopic: 'sch_trip',
+      icon: '🚌',
+      labelEs: 'Viaje de egresados',
+      labelEn: 'Graduation trip',
+    },
+    {
+      code: 'school',
+      subtopic: 'sch_teachers',
+      icon: '🧑‍🏫',
+      labelEs: 'Profes y anécdotas',
+      labelEn: 'Teachers and memories',
+    },
+    {
+      code: 'school',
+      subtopic: 'sch_nostalgia',
+      icon: '🕰️',
+      labelEs: 'Extrañar la secundaria',
+      labelEn: 'Missing school days',
+    },
     { code: 'music', icon: '🎵', labelEs: 'Música y DJ', labelEn: 'Music & DJ' },
+    {
+      code: 'music',
+      subtopic: 'mus_dj',
+      icon: '🎧',
+      labelEs: 'El set del DJ',
+      labelEn: 'The DJ set',
+    },
+    {
+      code: 'music',
+      subtopic: 'mus_taste',
+      icon: '🎼',
+      labelEs: 'Qué música escucha',
+      labelEn: 'Their music taste',
+    },
+    {
+      code: 'music',
+      subtopic: 'mus_dance',
+      icon: '🪩',
+      labelEs: 'Salir a bailar',
+      labelEn: 'Go dance',
+    },
     { code: 'vibe', icon: '✨', labelEs: 'Tirar buena onda', labelEn: 'Good vibes' },
+    {
+      code: 'vibe',
+      subtopic: 'vibe_compliment',
+      icon: '🙌',
+      labelEs: 'Hacer un cumplido',
+      labelEn: 'Give a compliment',
+    },
+    {
+      code: 'vibe',
+      subtopic: 'vibe_joke',
+      icon: '😄',
+      labelEs: 'Reírse de la salida',
+      labelEn: 'Laugh about the night',
+    },
+    {
+      code: 'vibe',
+      subtopic: 'vibe_toast',
+      icon: '🥂',
+      labelEs: 'Brindar por la noche',
+      labelEn: 'Toast to the night',
+    },
     {
       code: 'rude',
       icon: '💀',
@@ -62,16 +183,56 @@ export function NpcChatModal({
       labelEn: 'Rude & disrespectful remark',
       rude: true,
     },
+    {
+      code: 'football',
+      subtopic: 'fb_mock',
+      icon: '💢',
+      labelEs: 'Bardear su equipo',
+      labelEn: 'Trash-talk their team',
+      rude: true,
+    },
+    {
+      code: 'university',
+      subtopic: 'uni_mock',
+      icon: '💢',
+      labelEs: 'Bardear su carrera',
+      labelEn: 'Mock their degree',
+      rude: true,
+    },
+    {
+      code: 'school',
+      subtopic: 'sch_mock',
+      icon: '💢',
+      labelEs: 'Cargarlo por la escuela',
+      labelEn: 'Tease them about school',
+      rude: true,
+    },
+    {
+      code: 'music',
+      subtopic: 'mus_mock',
+      icon: '💢',
+      labelEs: 'Criticar cómo baila',
+      labelEn: 'Mock their dancing',
+      rude: true,
+    },
+    {
+      code: 'rude',
+      subtopic: 'rude_direct',
+      icon: '💢',
+      labelEs: 'Tirar un comentario desubicado',
+      labelEn: 'Make a rude comment',
+      rude: true,
+    },
   ];
 
-  const handleTopicClick = async (topic: NpcTopic) => {
+  const handleTopicClick = async (topic: (typeof topics)[number]) => {
     if (busy) return;
-    const result = await onSelectTopic(npc.id, topic);
+    const result = await onSelectTopic(npc.id, topic.code, topic.subtopic);
     if (!result) return;
 
     setLastDelta(result.affinityDelta);
     setTurns((prev) => [
-      ...prev.slice(-3),
+      ...prev,
       {
         playerLine: result.playerLine,
         npcReply: result.npcReply,
@@ -93,7 +254,7 @@ export function NpcChatModal({
     if (!reply) return;
     setLastDelta(16);
     setTurns((prev) => [
-      ...prev.slice(-3),
+      ...prev,
       {
         playerLine: isEs
           ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
@@ -198,14 +359,14 @@ export function NpcChatModal({
         </div>
         <div className="npc-topics-grid">
           {topics.map((item) => {
-            const seen = npc.talkedTopics.includes(item.code);
+            const seen = npc.talkedTopics.includes(item.subtopic ?? item.code);
             return (
               <button
-                key={item.code}
+                key={item.subtopic ?? item.code}
                 type="button"
                 disabled={busy}
                 className={`npc-topic-btn ${item.rude ? 'is-rude' : ''} ${seen && !item.rude ? 'is-seen' : ''}`}
-                onClick={() => handleTopicClick(item.code)}
+                onClick={() => handleTopicClick(item)}
               >
                 <span>{item.icon}</span>
                 <span>{isEs ? item.labelEs : item.labelEn}</span>

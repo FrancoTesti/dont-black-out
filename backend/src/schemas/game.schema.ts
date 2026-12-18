@@ -48,10 +48,34 @@ export const choosePlanSchema = z
   })
   .strict();
 
+const NPC_SUBTOPICS = [
+  'uni_career',
+  'uni_exams',
+  'uni_future',
+  'uni_mock',
+  'fb_match',
+  'fb_argentina',
+  'fb_f5',
+  'fb_mock',
+  'sch_trip',
+  'sch_teachers',
+  'sch_nostalgia',
+  'sch_mock',
+  'mus_dj',
+  'mus_taste',
+  'mus_dance',
+  'mus_mock',
+  'vibe_compliment',
+  'vibe_joke',
+  'vibe_toast',
+  'rude_direct',
+] as const;
+
 export const npcTalkSchema = z
   .object({
     npcId: z.string().trim().min(1).max(40),
     topic: z.enum(['football', 'university', 'school', 'music', 'vibe', 'rude']),
+    subtopic: z.enum(NPC_SUBTOPICS).optional(),
   })
   .strict();
 

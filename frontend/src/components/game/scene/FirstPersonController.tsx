@@ -3,8 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameZone } from '@/types/api';
 import { getZoneObstacles, ZONE_BOUNDS, type Aabb, type ResolvedInteractable } from './interactables';
+import { getNpcLiveTransform, ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
 const PLAYER_RADIUS = 0.34;
+const NPC_COLLISION_RADIUS = 0.7;
 const STANDING_EYE_HEIGHT = 1.6;
 const BED_EYE_HEIGHT = 1.06;
 const BED_POSITION: [number, number] = [-1.85, -2.15];
@@ -48,6 +50,7 @@ interface FirstPersonControllerProps {
   inBed: boolean;
   inCombiSeat: boolean;
   frozen: boolean;
+  talkingNpcId: string | null;
   activeNpcIds: Set<string>;
   interactables: ResolvedInteractable[];
   onLeaveBed: () => void;
@@ -67,6 +70,7 @@ export function FirstPersonController({
   inBed,
   inCombiSeat,
   frozen,
+  talkingNpcId,
   activeNpcIds,
   interactables,
   onLeaveBed,
@@ -90,6 +94,7 @@ export function FirstPersonController({
   const inBedRef = useRef(inBed);
   const inSeatRef = useRef(inCombiSeat);
   const activeNpcIdsRef = useRef(activeNpcIds);
+  const talkingFrozenTimeRef = useRef<number | null>(null);
 
   interactablesRef.current = interactables;
   onFocusRef.current = onFocusChange;
@@ -248,14 +253,40 @@ export function FirstPersonController({
     velRef.current.z = THREE.MathUtils.lerp(velRef.current.z, targetVz, accel);
 
     const bounds = ZONE_BOUNDS[zone];
-    if (!seatedOrLying) {
+    const placements = ZONE_NPC_PLACEMENTS[zone] ?? [];
+    if (talkingNpcId) {
+      if (talkingFrozenTimeRef.current === null) {
+        talkingFrozenTimeRef.current = t;
+      }
+    } else {
+      talkingFrozenTimeRef.current = null;
+    }
+
+    if (!seatedOrLying && !talkingNpcId) {
       posRef.current.x += velRef.current.x * dt;
       posRef.current.z += velRef.current.z * dt;
 
-      const obstacles = getZoneObstacles(zone, activeNpcIdsRef.current);
+      // Furniture AABB collisions
+      const obstacles = getZoneObstacles(zone);
       for (const box of obstacles) {
         resolveCircleAabb(posRef.current, box, PLAYER_RADIUS);
       }
+
+      // Live moving NPC body collisions
+      const activeIds = activeNpcIdsRef.current;
+      placements.forEach((npc, idx) => {
+        if (activeIds.size > 0 && !activeIds.has(npc.id)) return;
+        const live = getNpcLiveTransform(npc, idx, t);
+        const dx = posRef.current.x - live.x;
+        const dz = posRef.current.z - live.z;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < NPC_COLLISION_RADIUS * NPC_COLLISION_RADIUS) {
+          const dist = Math.max(0.001, Math.sqrt(distSq));
+          const push = NPC_COLLISION_RADIUS - dist;
+          posRef.current.x += (dx / dist) * push;
+          posRef.current.z += (dz / dist) * push;
+        }
+      });
 
       posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, bounds.minX, bounds.maxX);
       posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, bounds.minZ, bounds.maxZ);
@@ -295,35 +326,72 @@ export function FirstPersonController({
     const drunkYawWobble = Math.sin(t * 1.1) * drunk * 0.045;
     const drunkPitchWobble = Math.cos(t * 1.3) * drunk * 0.035;
 
+    // Telltale cinematic close-up framing when talking to an NPC
+    if (talkingNpcId) {
+      const npcIdx = placements.findIndex((p) => p.id === talkingNpcId);
+      if (npcIdx >= 0) {
+        const live = getNpcLiveTransform(
+          placements[npcIdx],
+          npcIdx,
+          talkingFrozenTimeRef.current ?? t,
+        );
+        const dx = live.x - camera.position.x;
+        const dz = live.z - camera.position.z;
+        const dy = 1.54 - camera.position.y;
+        const horiz = Math.max(0.1, Math.hypot(dx, dz));
+        const targetYaw = Math.atan2(-dx, -dz);
+        const targetPitch = Math.atan2(dy, horiz);
+
+        let yawDiff = targetYaw - yawRef.current;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+
+        yawRef.current += yawDiff * Math.min(1, dt * 8);
+        pitchRef.current = THREE.MathUtils.lerp(pitchRef.current, targetPitch, Math.min(1, dt * 8));
+      }
+    }
+
     camera.rotation.order = 'YXZ';
-    camera.rotation.y = yawRef.current + drunkYawWobble;
-    camera.rotation.x = pitchRef.current + drunkPitchWobble;
-    camera.rotation.z = roll;
+    camera.rotation.y = yawRef.current + (talkingNpcId ? 0 : drunkYawWobble);
+    camera.rotation.x = pitchRef.current + (talkingNpcId ? 0 : drunkPitchWobble);
+    camera.rotation.z = talkingNpcId ? 0 : roll;
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      const targetFov = 68 + drunk * 8 + Math.sin(t * 2.4) * drunk * 2.6;
+      const targetFov = talkingNpcId
+        ? 47
+        : 68 + drunk * 8 + Math.sin(t * 2.4) * drunk * 2.6;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = targetFov;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 8));
         camera.updateProjectionMatrix();
       }
     }
 
-    // Ray-cone focus detection for nearby interactables
+    // Ray-cone focus detection (using live moving NPC coordinates!)
     camera.getWorldDirection(tempLook);
     let best: ResolvedInteractable | null = null;
     let bestScore = -Infinity;
 
     for (const item of interactablesRef.current) {
+      let itemX = item.position[0];
+      let itemZ = item.position[2];
+      if (item.kind === 'npc') {
+        const idx = placements.findIndex((p) => p.id === item.targetCode);
+        if (idx >= 0) {
+          const live = getNpcLiveTransform(placements[idx], idx, t);
+          itemX = live.x;
+          itemZ = live.z;
+        }
+      }
       const aimY =
         item.visual === 'door' || item.visual === 'club-door'
           ? 1.15
           : item.visual === 'npc-ring'
-            ? 1.38
+            ? 1.42
             : item.position[1] + 0.35;
       tempToTarget.set(
-        item.position[0] - camera.position.x,
+        itemX - camera.position.x,
         aimY - camera.position.y,
-        item.position[2] - camera.position.z,
+        itemZ - camera.position.z,
       );
       const dist = tempToTarget.length();
       const maxReach = item.reach ?? 2.9;

@@ -1143,7 +1143,9 @@ a {
   border: 2px solid rgba(255, 255, 255, 0.9);
   background: rgba(0, 0, 0, 0.35);
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .fps-crosshair.is-active {
@@ -1897,7 +1899,6 @@ a {
   border-color: #ff3b5c;
 }
 
-
 /* Bed spawn banner, compact HUD menu & NPC Conversation Modal */
 .fps-menu-pill {
   background: rgba(18, 13, 31, 0.88);
@@ -1958,6 +1959,8 @@ a {
 .npc-chat-card {
   max-width: 540px;
   width: 94%;
+  max-height: 92vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
@@ -2071,7 +2074,9 @@ a {
   font-size: 0.85rem;
   cursor: pointer;
   text-align: left;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease;
 }
 
 .npc-topic-btn:hover:not(:disabled) {
@@ -2100,11 +2105,22 @@ a {
 }
 
 @keyframes fightShake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-10px) rotate(-1deg); }
-  40% { transform: translateX(10px) rotate(1deg); }
-  60% { transform: translateX(-7px); }
-  80% { transform: translateX(7px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-10px) rotate(-1deg);
+  }
+  40% {
+    transform: translateX(10px) rotate(1deg);
+  }
+  60% {
+    transform: translateX(-7px);
+  }
+  80% {
+    transform: translateX(7px);
+  }
 }
 
 .is-fight-shake {

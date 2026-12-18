@@ -161,15 +161,32 @@ export function GameHud({
 
   const objectives = getObjectives(run, isEs, t.game.hud);
   const { alcohol, hype, bladder, energy, cash, friends, score } = run.stats;
-  const hasPhoneAlert =
-    run.plan === 'pending' || (!run.hasTicket && run.phase === 'pregame');
+  const hasPhoneAlert = run.plan === 'pending' || (!run.hasTicket && run.phase === 'pregame');
   const activeWorld = !run.pendingEvent && !modalOpen;
 
   const meters = [
-    { key: 'alcohol', label: t.game.stats.alcohol, value: alcohol, suffix: '%', color: alcohol >= 75 ? '#ff3b5c' : '#ff9f1c' },
+    {
+      key: 'alcohol',
+      label: t.game.stats.alcohol,
+      value: alcohol,
+      suffix: '%',
+      color: alcohol >= 75 ? '#ff3b5c' : '#ff9f1c',
+    },
     { key: 'hype', label: t.game.stats.hype, value: hype, suffix: '', color: '#38e8ff' },
-    { key: 'bladder', label: t.game.stats.bladder, value: bladder, suffix: '%', color: bladder >= 75 ? '#ff3b5c' : '#ffd166' },
-    { key: 'energy', label: t.game.stats.energy, value: energy, suffix: '%', color: energy <= 25 ? '#ff3b5c' : '#35e08a' },
+    {
+      key: 'bladder',
+      label: t.game.stats.bladder,
+      value: bladder,
+      suffix: '%',
+      color: bladder >= 75 ? '#ff3b5c' : '#ffd166',
+    },
+    {
+      key: 'energy',
+      label: t.game.stats.energy,
+      value: energy,
+      suffix: '%',
+      color: energy <= 25 ? '#ff3b5c' : '#35e08a',
+    },
   ];
 
   return (
@@ -280,7 +297,9 @@ export function GameHud({
           </span>
           <div className="fps-bed-actions">
             <button type="button" className="btn btn-primary" onClick={onLeaveCombiSeat}>
-              {isEs ? 'Pararse en el pasillo [WASD / Espacio]' : 'Stand up in the aisle [WASD / Space]'}
+              {isEs
+                ? 'Pararse en el pasillo [WASD / Espacio]'
+                : 'Stand up in the aisle [WASD / Space]'}
             </button>
           </div>
         </div>
@@ -299,13 +318,6 @@ export function GameHud({
                   <small>{t.game.hud.notEnoughCash}</small>
                 ) : (
                   focused.subtitle && <small>{focused.subtitle}</small>
-                )}
-                {focused.kind === 'npc' && heldDrink && (
-                  <small className="delta-up">
-                    {isEs
-                      ? `🥤 [R] Compartir vaso de ${heldDrink.name}`
-                      : `🥤 [R] Share cup of ${heldDrink.name}`}
-                  </small>
                 )}
               </div>
               {busy && <span className="fps-busy-dot">…</span>}
@@ -333,10 +345,7 @@ export function GameHud({
               <span key={i} className={`sip-pip ${i < heldDrink.sipsLeft ? 'is-full' : ''}`} />
             ))}
           </div>
-          <small>
-            {t.game.hud.sipHint}
-            {isEs ? ' · [R] mirando a alguien = compartir vaso' : ' · [R] looking at someone = share cup'}
-          </small>
+          <small>{t.game.hud.sipHint}</small>
         </div>
       )}
 

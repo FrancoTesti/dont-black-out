@@ -20,6 +20,7 @@ import type {
   BusChoice,
   GameZone,
   NpcDialogueView,
+  NpcSubtopic,
   NpcTopic,
   RunSummary,
   RunView,
@@ -75,8 +76,9 @@ export async function handleTalkToNpc(
   npcId: string,
   topic: NpcTopic,
   locale: Locale,
+  subtopic?: NpcSubtopic,
 ): Promise<{ run: RunView; dialogue: NpcDialogueView }> {
-  return talkToNpc(runId, npcId, topic, locale, readGuestToken(runId));
+  return talkToNpc(runId, npcId, topic, locale, readGuestToken(runId), subtopic);
 }
 
 export async function handlePickupId(runId: number, locale: Locale): Promise<RunView> {

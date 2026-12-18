@@ -1,8 +1,10 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { GameZone } from '@/types/api';
 import type { ResolvedInteractable } from './interactables';
 import { ToonBox, ToonCylinder } from './ToonPrimitives';
+import { getNpcLiveTransform, ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
 function BeaconMarker({
   y,
@@ -89,15 +91,65 @@ function DoorProp({
   );
 }
 
+function NpcFloorRing({
+  zone,
+  npcId,
+  color,
+  focused,
+}: {
+  zone: GameZone;
+  npcId: string;
+  color: string;
+  focused: boolean;
+}) {
+  const ref = useRef<THREE.Mesh>(null);
+  const placements = ZONE_NPC_PLACEMENTS[zone] ?? [];
+  const index = placements.findIndex((p) => p.id === npcId);
+  const npc = index >= 0 ? placements[index] : null;
+
+  useFrame(({ clock }) => {
+    if (!ref.current || !npc) return;
+    const live = getNpcLiveTransform(npc, index, clock.getElapsedTime());
+    ref.current.position.set(live.x, 0.02, live.z);
+  });
+
+  if (!npc) return null;
+
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} position={[npc.pos[0], 0.02, npc.pos[2]]}>
+      <ringGeometry args={[0.38, focused ? 0.56 : 0.46, 24]} />
+      <meshBasicMaterial
+        color={focused ? '#ffffff' : color}
+        transparent
+        opacity={focused ? 0.95 : 0.42}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
 function InteractableItem({
+  zone,
   item,
   focused,
 }: {
+  zone: GameZone;
   item: ResolvedInteractable;
   focused: boolean;
 }) {
   const glow = focused ? 1.8 : 0.75;
   const ringColor = focused ? '#ffffff' : item.color;
+
+  if (item.visual === 'npc-ring') {
+    return (
+      <NpcFloorRing
+        zone={zone}
+        npcId={item.targetCode}
+        color={item.color}
+        focused={focused}
+      />
+    );
+  }
 
   return (
     <group position={item.position} rotation={[0, item.rotationY ?? 0, 0]}>
@@ -172,18 +224,6 @@ function InteractableItem({
         </>
       )}
 
-      {item.visual === 'npc-ring' && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <ringGeometry args={[0.38, focused ? 0.56 : 0.46, 24]} />
-          <meshBasicMaterial
-            color={focused ? '#ffffff' : item.color}
-            transparent
-            opacity={focused ? 0.95 : 0.45}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
-
       {(item.visual === 'restroom' || item.visual === 'air') && (
         <BeaconMarker y={0.55} color={item.color} focused={focused} />
       )}
@@ -192,15 +232,21 @@ function InteractableItem({
 }
 
 interface InteractableWorldProps {
+  zone: GameZone;
   items: ResolvedInteractable[];
   focusedId: string | null;
 }
 
-export function InteractableWorld({ items, focusedId }: InteractableWorldProps) {
+export function InteractableWorld({ zone, items, focusedId }: InteractableWorldProps) {
   return (
     <group>
       {items.map((item) => (
-        <InteractableItem key={item.id} item={item} focused={item.id === focusedId} />
+        <InteractableItem
+          key={item.id}
+          zone={zone}
+          item={item}
+          focused={item.id === focusedId}
+        />
       ))}
     </group>
   );

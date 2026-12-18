@@ -97,6 +97,8 @@ interface SceneCanvasProps {
   inBed: boolean;
   inCombiSeat: boolean;
   frozen: boolean;
+  talkingNpcId: string | null;
+  npcMouthMoving: boolean;
   zoneNpcs: ZoneNpcView[];
   interactables: ResolvedInteractable[];
   focusedId: string | null;
@@ -113,6 +115,8 @@ export function SceneCanvas({
   inBed,
   inCombiSeat,
   frozen,
+  talkingNpcId,
+  npcMouthMoving,
   zoneNpcs,
   interactables,
   focusedId,
@@ -141,6 +145,7 @@ export function SceneCanvas({
           inBed={inBed}
           inCombiSeat={inCombiSeat}
           frozen={frozen}
+          talkingNpcId={talkingNpcId}
           activeNpcIds={activeNpcIds}
           interactables={interactables}
           onLeaveBed={onLeaveBed}
@@ -149,8 +154,14 @@ export function SceneCanvas({
         />
         <FirstPersonHand heldDrink={heldDrink} animation={handAnimation} />
         <ZoneWorld key={zone} zone={zone} />
-        <ZoneNpcs3D zone={zone} zoneNpcs={zoneNpcs} focusedId={focusedId} />
-        <InteractableWorld items={interactables} focusedId={focusedId} />
+        <ZoneNpcs3D
+          zone={zone}
+          zoneNpcs={zoneNpcs}
+          focusedId={focusedId}
+          talkingNpcId={talkingNpcId}
+          npcMouthMoving={npcMouthMoving}
+        />
+        <InteractableWorld zone={zone} items={interactables} focusedId={focusedId} />
       </Canvas>
     </WebGLErrorBoundary>
   );

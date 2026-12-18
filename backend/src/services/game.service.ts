@@ -18,6 +18,7 @@ import {
   type NightPhase,
   type NightPlan,
   type NpcRelationState,
+  type NpcSubtopic,
   type NpcTopic,
   type RunStatus,
 } from '../types/game';
@@ -1119,6 +1120,7 @@ export class GameService {
     topic: NpcTopic,
     caller: CallerContext,
     locale: Locale,
+    subtopic?: NpcSubtopic,
   ): Promise<{ run: RunView; dialogue: NpcDialogueView }> {
     return this.getEm().transactional(async (tx) => {
       const run = await tx.findOne(
@@ -1146,7 +1148,11 @@ export class GameService {
 
       const affinityBefore = current.affinity;
 
-      if (current.hostile && topic !== 'rude') {
+      const isRudeAttempt =
+        topic === 'rude' ||
+        Boolean(subtopic && (subtopic.endsWith('_mock') || subtopic === 'rude_direct'));
+
+      if (current.hostile && !isRudeAttempt) {
         const blockedReply =
           locale === 'es'
             ? 'Ni me hables, ya tiraste cualquiera recién. Cortala acá.'
@@ -1171,8 +1177,15 @@ export class GameService {
         };
       }
 
-      const alreadyTalked = current.talkedTopics.includes(topic);
-      const exchange = evaluateNpcTopicExchange(profile, topic, alreadyTalked, run.alcohol);
+      const talkKey = subtopic ?? topic;
+      const alreadyTalked = current.talkedTopics.includes(talkKey);
+      const exchange = evaluateNpcTopicExchange(
+        profile,
+        topic,
+        alreadyTalked,
+        run.alcohol,
+        subtopic,
+      );
       const affinityAfter = Math.max(0, Math.min(100, affinityBefore + exchange.affinityDelta));
       const actualDelta = affinityAfter - affinityBefore;
 
@@ -1192,7 +1205,7 @@ export class GameService {
         affinity: affinityAfter,
         befriended: current.befriended,
         hostile: current.hostile,
-        talkedTopics: alreadyTalked ? current.talkedTopics : [...current.talkedTopics, topic],
+        talkedTopics: alreadyTalked ? current.talkedTopics : [...current.talkedTopics, talkKey],
       };
 
       if (!nextRel.befriended && !nextRel.hostile && affinityAfter >= 80) {
@@ -1207,7 +1220,7 @@ export class GameService {
       }
 
       const provokesFight =
-        (topic === 'rude' &&
+        (isRudeAttempt &&
           (current.hostile ||
             affinityAfter <= 28 ||
             (profile.temperament === 'hothead' && affinityAfter <= 36) ||
@@ -1240,7 +1253,7 @@ export class GameService {
             forcedEndingCode = 'kicked-out';
           } else {
             fightOutcome = 'hospital';
-            forcedEndingCode = 'hospital-er';
+            forcedEndingCode = 'er-visit';
           }
         } else {
           fightOutcome = 'scuffle';
@@ -1270,7 +1283,7 @@ export class GameService {
         this.getModifiers(run.archetype),
       );
       this.writeStats(run, nextStats);
-      this.logTurn(tx, run, 'npc_talk', `${npcId}:${topic}`);
+      this.logTurn(tx, run, 'npc_talk', `${npcId}:${talkKey}`);
 
       await this.applyEndingIfNeeded(tx, run, forcedEndingCode);
       await tx.flush();

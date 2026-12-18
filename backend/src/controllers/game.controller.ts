@@ -168,9 +168,16 @@ export class GameController {
   talkToNpc = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const runId = runIdParamSchema.parse(req.params.id);
-      const { npcId, topic } = npcTalkSchema.parse(req.body);
+      const { npcId, topic, subtopic } = npcTalkSchema.parse(req.body);
       const locale = resolveRequestLocale(req);
-      const result = await this.gameService.talkToNpc(runId, npcId, topic, readCaller(req), locale);
+      const result = await this.gameService.talkToNpc(
+        runId,
+        npcId,
+        topic,
+        readCaller(req),
+        locale,
+        subtopic,
+      );
       res.json(result);
     } catch (err) {
       next(err);

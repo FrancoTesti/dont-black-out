@@ -16,7 +16,51 @@ export interface NpcPlacement {
   dancing?: boolean;
   reach?: number;
   scale?: number;
+  roam?: [number, number];
   color: string;
+}
+
+export interface NpcLiveTransform {
+  x: number;
+  z: number;
+  rotY: number;
+  walking: boolean;
+}
+
+export function getNpcLiveTransform(
+  npc: NpcPlacement,
+  index: number,
+  elapsedSeconds: number,
+): NpcLiveTransform {
+  const roam = npc.roam;
+  if (!roam || (roam[0] === 0 && roam[1] === 0)) {
+    return {
+      x: npc.pos[0],
+      z: npc.pos[2],
+      rotY: npc.rotY,
+      walking: false,
+    };
+  }
+
+  const speed = 0.75 + (index % 4) * 0.12;
+  const phase = elapsedSeconds * speed + index * 2.1;
+  const s = phase - 0.88 * Math.sin(phase);
+  const dsDt = speed * (1 - 0.88 * Math.cos(phase));
+
+  const angleA = s * 0.5;
+  const angleB = s * 0.5 + 0.9 + (index % 3) * 0.4;
+
+  const x = npc.pos[0] + Math.sin(angleA) * roam[0];
+  const z = npc.pos[2] + Math.sin(angleB) * roam[1];
+
+  const vx = Math.cos(angleA) * 0.5 * dsDt * roam[0];
+  const vz = Math.cos(angleB) * 0.5 * dsDt * roam[1];
+  const horizSpeed = Math.hypot(vx, vz);
+
+  const walking = horizSpeed > 0.12;
+  const rotY = walking ? Math.atan2(vx, vz) : npc.rotY;
+
+  return { x, z, rotY, walking };
 }
 
 export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
@@ -33,30 +77,33 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#d89b65',
       hair: '#111118',
       hairStyle: 'short',
+      roam: [0.45, 0.55],
       color: '#35e08a',
     },
     {
       id: 'mica',
       name: 'Mica',
-      pos: [1.65, 0, -1.1],
+      pos: [1.85, 0, -0.75],
       rotY: -0.7,
       shirt: '#fb7185',
       pants: '#1e293b',
       skin: '#ffdbac',
       hair: '#854d0e',
       hairStyle: 'long',
+      roam: [0.45, 0.55],
       color: '#ff3e7f',
     },
     {
       id: 'tomi',
       name: 'Tomi',
-      pos: [2.5, 0, 0.25],
+      pos: [2.5, 0, 0.55],
       rotY: -1.1,
       shirt: '#06b6d4',
       pants: '#0f172a',
       skin: '#f1c27d',
       hair: '#2b1b12',
       hairStyle: 'cap',
+      roam: [0.45, 0.55],
       color: '#ffd166',
     },
   ],
@@ -64,7 +111,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'agus',
       name: 'Agus',
-      pos: [-1.85, 0, -1.15],
+      pos: [-2.05, 0, -0.95],
       rotY: 0.7,
       shirt: '#38bdf8',
       jacket: '#0f172a',
@@ -72,18 +119,20 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#f1c27d',
       hair: '#1c1208',
       hairStyle: 'short',
+      roam: [0.38, 0.55],
       color: '#38e8ff',
     },
     {
       id: 'sofi',
       name: 'Sofi',
-      pos: [2.05, 0, -1.25],
+      pos: [2.15, 0, -0.95],
       rotY: -0.6,
       shirt: '#ec4899',
       pants: '#1e1b4b',
       skin: '#ffdbac',
       hair: '#6b3e26',
       hairStyle: 'long',
+      roam: [0.38, 0.55],
       color: '#ff3e7f',
     },
   ],
@@ -92,25 +141,27 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'nico',
       name: 'Nico',
-      pos: [-2.2, 0, -1.6],
+      pos: [-2.45, 0, -1.2],
       rotY: 0.8,
       shirt: '#facc15',
       pants: '#1f2937',
       skin: '#e0ac69',
       hair: '#1f1612',
       hairStyle: 'curly',
+      roam: [0.45, 0.65],
       color: '#ffd166',
     },
     {
       id: 'juli',
       name: 'Juli',
-      pos: [2.2, 0, -1.5],
+      pos: [2.45, 0, -1.2],
       rotY: -0.9,
       shirt: '#a855f7',
       pants: '#111827',
       skin: '#f1c27d',
       hair: '#3b2314',
       hairStyle: 'long',
+      roam: [0.45, 0.65],
       color: '#9b5de5',
     },
   ],
@@ -212,7 +263,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'facu',
       name: 'Facu',
-      pos: [-1.15, 0, -2.6],
+      pos: [-0.85, 0, -2.6],
       rotY: 0.35,
       shirt: '#38bdf8',
       jacket: '#1e293b',
@@ -220,18 +271,20 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#f1c27d',
       hair: '#1c1208',
       hairStyle: 'cap',
+      roam: [0.35, 0.5],
       color: '#38e8ff',
     },
     {
       id: 'bianca',
       name: 'Bianca',
-      pos: [3.1, 0, -2.2],
+      pos: [3.4, 0, -2.0],
       rotY: -0.6,
       shirt: '#ec4899',
       pants: '#1e1b4b',
       skin: '#ffdbac',
       hair: '#451a03',
       hairStyle: 'long',
+      roam: [0.7, 0.8],
       color: '#ff3e7f',
     },
   ],
@@ -248,6 +301,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#111118',
       hairStyle: 'short',
       dancing: true,
+      roam: [0.75, 0.75],
       color: '#35e08a',
     },
     {
@@ -262,6 +316,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hairStyle: 'long',
       handsUp: true,
       dancing: true,
+      roam: [0.75, 0.75],
       color: '#ff3e7f',
     },
     {
@@ -275,6 +330,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#2b1b12',
       hairStyle: 'cap',
       dancing: true,
+      roam: [0.75, 0.75],
       color: '#ffd166',
     },
     {
@@ -288,6 +344,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#111118',
       hairStyle: 'long',
       dancing: true,
+      roam: [0.75, 0.75],
       color: '#9b5de5',
     },
     {
@@ -301,6 +358,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#6b3e26',
       hairStyle: 'long',
       dancing: true,
+      roam: [0.65, 0.6],
       color: '#ec4899',
     },
     {
@@ -316,6 +374,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hairStyle: 'cap',
       handsUp: true,
       dancing: true,
+      roam: [0.65, 0.6],
       color: '#38bdf8',
     },
     {
@@ -331,6 +390,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hairStyle: 'short',
       handsUp: true,
       dancing: true,
+      roam: [0.7, 0.7],
       color: '#38e8ff',
     },
     {
@@ -344,6 +404,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#1f1612',
       hairStyle: 'curly',
       dancing: true,
+      roam: [0.7, 0.7],
       color: '#ffd166',
     },
     {
@@ -357,6 +418,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#3b2314',
       hairStyle: 'short',
       dancing: true,
+      roam: [0.65, 0.75],
       color: '#a855f7',
     },
     {
@@ -371,6 +433,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#18141e',
       hairStyle: 'long',
       dancing: true,
+      roam: [0.65, 0.75],
       color: '#38bdf8',
     },
     {
@@ -384,6 +447,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#1c1208',
       hairStyle: 'curly',
       dancing: true,
+      roam: [0.7, 0.75],
       color: '#fb923c',
     },
     {
@@ -399,6 +463,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hairStyle: 'long',
       handsUp: true,
       dancing: true,
+      roam: [0.7, 0.7],
       color: '#f472b6',
     },
     {
@@ -412,12 +477,13 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#231709',
       hairStyle: 'short',
       dancing: true,
+      roam: [0.65, 0.75],
       color: '#f87171',
     },
     {
       id: 'cata',
       name: 'Cata',
-      pos: [-4.2, 0, 3.6],
+      pos: [-4.4, 0, 3.3],
       rotY: 0.8,
       shirt: '#fde047',
       jacket: '#1e293b',
@@ -426,12 +492,13 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#713f12',
       hairStyle: 'long',
       dancing: true,
+      roam: [0.65, 0.65],
       color: '#facc15',
     },
     {
       id: 'enzo',
       name: 'Enzo',
-      pos: [4.4, 0, 3.8],
+      pos: [4.5, 0, 3.3],
       rotY: -0.9,
       shirt: '#2dd4bf',
       pants: '#1e293b',
@@ -439,6 +506,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hair: '#09090b',
       hairStyle: 'curly',
       dancing: true,
+      roam: [0.65, 0.65],
       color: '#2dd4bf',
     },
     {
@@ -453,6 +521,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       hairStyle: 'long',
       handsUp: true,
       dancing: true,
+      roam: [0.6, 0.6],
       color: '#f472b6',
     },
   ],
@@ -473,7 +542,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'joaco',
       name: 'Joaco',
-      pos: [-2.8, 0, -0.5],
+      pos: [-2.8, 0, 0.1],
       rotY: 0.9,
       shirt: '#ef4444',
       jacket: '#18181b',
@@ -481,18 +550,20 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#d89b65',
       hair: '#111118',
       hairStyle: 'cap',
+      roam: [0.45, 0.55],
       color: '#f87171',
     },
     {
       id: 'pili',
       name: 'Pili',
-      pos: [2.8, 0, -0.5],
+      pos: [2.8, 0, 0.1],
       rotY: -0.9,
       shirt: '#38e8ff',
       pants: '#1e1b4b',
       skin: '#ffdbac',
       hair: '#6b3e26',
       hairStyle: 'long',
+      roam: [0.45, 0.55],
       color: '#38e8ff',
     },
   ],
@@ -501,19 +572,20 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'rama',
       name: 'Rama',
-      pos: [-2.2, 0, -1.35],
+      pos: [-2.4, 0, -1.1],
       rotY: 0.7,
       shirt: '#22c55e',
       pants: '#1e293b',
       skin: '#e0ac69',
       hair: '#1c1208',
       hairStyle: 'short',
+      roam: [0.55, 0.6],
       color: '#35e08a',
     },
     {
       id: 'vicky',
       name: 'Vicky',
-      pos: [2.2, 0, -1.35],
+      pos: [2.4, 0, -1.1],
       rotY: -0.7,
       shirt: '#f472b6',
       jacket: '#1e1b4b',
@@ -521,12 +593,13 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#ffdbac',
       hair: '#451a03',
       hairStyle: 'long',
+      roam: [0.55, 0.6],
       color: '#ff3e7f',
     },
     {
       id: 'agus',
       name: 'Agus',
-      pos: [1.6, 0, 0.55],
+      pos: [1.7, 0, 0.8],
       rotY: -1.2,
       shirt: '#38bdf8',
       jacket: '#0f172a',
@@ -534,6 +607,7 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
       skin: '#f1c27d',
       hair: '#1c1208',
       hairStyle: 'short',
+      roam: [0.5, 0.55],
       color: '#38e8ff',
     },
   ],
@@ -554,13 +628,14 @@ export const ZONE_NPC_PLACEMENTS: Record<GameZone, NpcPlacement[]> = {
     {
       id: 'nico',
       name: 'Nico',
-      pos: [2.4, 0, -0.35],
+      pos: [2.4, 0, -0.2],
       rotY: -0.8,
       shirt: '#facc15',
       pants: '#1f2937',
       skin: '#e0ac69',
       hair: '#1f1612',
       hairStyle: 'curly',
+      roam: [0.5, 0.6],
       color: '#ffd166',
     },
   ],

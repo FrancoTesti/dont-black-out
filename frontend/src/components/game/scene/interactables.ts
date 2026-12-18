@@ -152,28 +152,8 @@ const FURNITURE_OBSTACLES: Record<GameZone, Aabb[]> = {
   ],
 };
 
-const NPC_HALF_EXTENT = 0.36;
-
-/**
- * Returns all solid furniture + NPC body collision boxes for a room.
- */
-export function getZoneObstacles(
-  zone: GameZone,
-  activeNpcIds?: Set<string>,
-): Aabb[] {
-  const base = FURNITURE_OBSTACLES[zone] ?? [];
-  const npcs = ZONE_NPC_PLACEMENTS[zone] ?? [];
-  const filteredNpcs =
-    activeNpcIds && activeNpcIds.size > 0
-      ? npcs.filter((npc) => activeNpcIds.has(npc.id))
-      : npcs;
-  const npcBoxes: Aabb[] = filteredNpcs.map((npc) => ({
-    minX: npc.pos[0] - NPC_HALF_EXTENT,
-    maxX: npc.pos[0] + NPC_HALF_EXTENT,
-    minZ: npc.pos[2] - NPC_HALF_EXTENT,
-    maxZ: npc.pos[2] + NPC_HALF_EXTENT,
-  }));
-  return [...base, ...npcBoxes];
+export function getZoneObstacles(zone: GameZone): Aabb[] {
+  return FURNITURE_OBSTACLES[zone] ?? [];
 }
 
 export type InteractableKind =

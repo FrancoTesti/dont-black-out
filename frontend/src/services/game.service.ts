@@ -4,6 +4,7 @@ import type {
   GameZone,
   LeaderboardEntry,
   NpcDialogueView,
+  NpcSubtopic,
   NpcTopic,
   RunSummary,
   RunView,
@@ -131,11 +132,12 @@ export function talkToNpc(
   topic: NpcTopic,
   locale: Locale,
   guestToken?: string,
+  subtopic?: NpcSubtopic,
 ) {
   return api<{ run: RunView; dialogue: NpcDialogueView }>(
     `/runs/${runId}/npc-talk`,
     'POST',
-    { npcId, topic },
+    { npcId, topic, ...(subtopic ? { subtopic } : {}) },
     { locale, guestToken },
   );
 }

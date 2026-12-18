@@ -1,16 +1,32 @@
 export type NightPhase = 'pregame' | 'club';
 
 export type NightPlan =
-  | 'pending'
-  | 'pregame_friends'
-  | 'direct_friends'
-  | 'direct_solo'
-  | 'friends'
-  | 'solo';
+  'pending' | 'pregame_friends' | 'direct_friends' | 'direct_solo' | 'friends' | 'solo';
 
 export type SelectableNightPlan = 'pregame_friends' | 'direct_friends' | 'direct_solo';
 
 export type NpcTopic = 'football' | 'university' | 'school' | 'music' | 'vibe' | 'rude';
+export type NpcSubtopic =
+  | 'uni_career'
+  | 'uni_exams'
+  | 'uni_future'
+  | 'uni_mock'
+  | 'fb_match'
+  | 'fb_argentina'
+  | 'fb_f5'
+  | 'fb_mock'
+  | 'sch_trip'
+  | 'sch_teachers'
+  | 'sch_nostalgia'
+  | 'sch_mock'
+  | 'mus_dj'
+  | 'mus_taste'
+  | 'mus_dance'
+  | 'mus_mock'
+  | 'vibe_compliment'
+  | 'vibe_joke'
+  | 'vibe_toast'
+  | 'rude_direct';
 
 export interface ZoneNpcView {
   id: string;

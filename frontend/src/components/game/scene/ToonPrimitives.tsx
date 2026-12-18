@@ -189,7 +189,13 @@ export function RoomShell({
       {/* Subtle reflective center sheen */}
       <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[width - 0.6, depth - 0.6]} />
-        <meshStandardMaterial color={gridColor} transparent opacity={0.18} roughness={0.3} metalness={0.25} />
+        <meshStandardMaterial
+          color={gridColor}
+          transparent
+          opacity={0.18}
+          roughness={0.3}
+          metalness={0.25}
+        />
       </mesh>
 
       {/* Back wall */}
@@ -268,6 +274,8 @@ interface CharacterProps {
   phaseOffset?: number;
   accentColor?: string;
   handsUp?: boolean;
+  walking?: boolean;
+  talking?: boolean;
 }
 
 export function StylizedCharacter({
@@ -284,23 +292,85 @@ export function StylizedCharacter({
   phaseOffset = 0,
   accentColor,
   handsUp = false,
+  walking = false,
+  talking = false,
 }: CharacterProps) {
   const ref = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const headRef = useRef<THREE.Group>(null);
+  const mouthRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime() * bobSpeed + phaseOffset;
+    const rawT = clock.getElapsedTime();
+    const t = rawT * bobSpeed + phaseOffset;
+    const walkPhase = rawT * 5.8 + phaseOffset;
+
     if (ref.current) {
-      ref.current.position.y = position[1] + Math.abs(Math.sin(t)) * bobAmount;
-      ref.current.rotation.z = Math.sin(t * 0.5) * (bobAmount * 0.75);
+      const walkBob = walking ? Math.abs(Math.sin(walkPhase)) * 0.045 : 0;
+      ref.current.position.y =
+        position[1] + (talking ? 0.01 : Math.abs(Math.sin(t)) * bobAmount) + walkBob;
+      ref.current.rotation.z = talking ? 0 : Math.sin(t * 0.5) * (bobAmount * 0.75);
     }
-    if (handsUp && leftArmRef.current && rightArmRef.current) {
-      leftArmRef.current.rotation.x = -2.2 + Math.sin(t) * 0.4;
-      rightArmRef.current.rotation.x = -2.2 + Math.cos(t) * 0.4;
-    } else if (leftArmRef.current && rightArmRef.current) {
-      leftArmRef.current.rotation.x = Math.sin(t * 0.8) * 0.08;
-      rightArmRef.current.rotation.x = -Math.sin(t * 0.8) * 0.08;
+
+    if (leftLegRef.current && rightLegRef.current) {
+      if (walking && !talking) {
+        const stride = Math.sin(walkPhase) * 0.46;
+        leftLegRef.current.rotation.x = stride;
+        rightLegRef.current.rotation.x = -stride;
+      } else {
+        leftLegRef.current.rotation.x = THREE.MathUtils.lerp(leftLegRef.current.rotation.x, 0, 0.2);
+        rightLegRef.current.rotation.x = THREE.MathUtils.lerp(
+          rightLegRef.current.rotation.x,
+          0,
+          0.2,
+        );
+      }
+    }
+
+    if (leftArmRef.current && rightArmRef.current) {
+      if (talking) {
+        leftArmRef.current.rotation.x = -0.35 + Math.sin(rawT * 3.8) * 0.16;
+        rightArmRef.current.rotation.x = -0.62 + Math.cos(rawT * 5.1) * 0.24;
+      } else if (handsUp) {
+        leftArmRef.current.rotation.x = -2.2 + Math.sin(t) * 0.4;
+        rightArmRef.current.rotation.x = -2.2 + Math.cos(t) * 0.4;
+      } else if (walking) {
+        const swing = Math.sin(walkPhase) * 0.4;
+        leftArmRef.current.rotation.x = -swing;
+        rightArmRef.current.rotation.x = swing;
+      } else {
+        leftArmRef.current.rotation.x = Math.sin(t * 0.8) * 0.08;
+        rightArmRef.current.rotation.x = -Math.sin(t * 0.8) * 0.08;
+      }
+    }
+
+    if (headRef.current) {
+      if (talking) {
+        headRef.current.rotation.x = Math.sin(rawT * 4.8) * 0.055;
+        headRef.current.rotation.y = Math.sin(rawT * 2.4) * 0.075;
+      } else {
+        headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, 0, 0.15);
+        headRef.current.rotation.y = THREE.MathUtils.lerp(
+          headRef.current.rotation.y,
+          Math.sin(rawT * 0.7 + phaseOffset) * 0.12,
+          0.08,
+        );
+      }
+    }
+
+    if (mouthRef.current) {
+      if (talking) {
+        const syllable =
+          1 + (Math.abs(Math.sin(rawT * 14.5)) * 0.65 + Math.abs(Math.sin(rawT * 8.7)) * 0.5) * 3.4;
+        mouthRef.current.scale.y = syllable;
+        mouthRef.current.scale.x = 0.82 + Math.sin(rawT * 11.2) * 0.2;
+      } else {
+        mouthRef.current.scale.y = THREE.MathUtils.lerp(mouthRef.current.scale.y, 1, 0.25);
+        mouthRef.current.scale.x = THREE.MathUtils.lerp(mouthRef.current.scale.x, 1, 0.25);
+      }
     }
   });
 
@@ -308,25 +378,29 @@ export function StylizedCharacter({
 
   return (
     <group ref={ref} position={position} rotation={[0, rotationY, 0]}>
-      {/* Sneakers */}
-      <mesh position={[-0.12, 0.055, 0.04]}>
-        <boxGeometry args={[0.17, 0.11, 0.27]} />
-        <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
-      </mesh>
-      <mesh position={[0.12, 0.055, 0.04]}>
-        <boxGeometry args={[0.17, 0.11, 0.27]} />
-        <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
-      </mesh>
+      {/* Left leg + sneaker pivoted at hip */}
+      <group ref={leftLegRef} position={[-0.12, 0.75, 0]}>
+        <mesh position={[0, -0.33, 0]}>
+          <boxGeometry args={[0.17, 0.66, 0.18]} />
+          <meshStandardMaterial color={pantsColor} roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.695, 0.04]}>
+          <boxGeometry args={[0.17, 0.11, 0.27]} />
+          <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
+        </mesh>
+      </group>
 
-      {/* Legs / Jeans */}
-      <mesh position={[-0.12, 0.42, 0]}>
-        <boxGeometry args={[0.17, 0.66, 0.18]} />
-        <meshStandardMaterial color={pantsColor} roughness={0.78} />
-      </mesh>
-      <mesh position={[0.12, 0.42, 0]}>
-        <boxGeometry args={[0.17, 0.66, 0.18]} />
-        <meshStandardMaterial color={pantsColor} roughness={0.78} />
-      </mesh>
+      {/* Right leg + sneaker pivoted at hip */}
+      <group ref={rightLegRef} position={[0.12, 0.75, 0]}>
+        <mesh position={[0, -0.33, 0]}>
+          <boxGeometry args={[0.17, 0.66, 0.18]} />
+          <meshStandardMaterial color={pantsColor} roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.695, 0.04]}>
+          <boxGeometry args={[0.17, 0.11, 0.27]} />
+          <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
+        </mesh>
+      </group>
 
       {/* Torso / Shirt */}
       <mesh position={[0, 1.04, 0]}>
@@ -378,89 +452,91 @@ export function StylizedCharacter({
         <meshStandardMaterial color={skinColor} roughness={0.6} />
       </mesh>
 
-      {/* Head */}
-      <mesh position={[0, 1.56, 0]}>
-        <boxGeometry args={[0.3, 0.31, 0.3]} />
-        <meshStandardMaterial color={skinColor} roughness={0.58} />
-      </mesh>
-
-      {/* Face: eyes, pupils, eyebrows, smile */}
-      <mesh position={[-0.065, 1.59, 0.152]}>
-        <planeGeometry args={[0.055, 0.045]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[0.065, 1.59, 0.152]}>
-        <planeGeometry args={[0.055, 0.045]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[-0.062, 1.59, 0.155]}>
-        <planeGeometry args={[0.028, 0.032]} />
-        <meshBasicMaterial color="#111118" />
-      </mesh>
-      <mesh position={[0.062, 1.59, 0.155]}>
-        <planeGeometry args={[0.028, 0.032]} />
-        <meshBasicMaterial color="#111118" />
-      </mesh>
-      {/* Eyebrows */}
-      <mesh position={[-0.065, 1.635, 0.154]}>
-        <planeGeometry args={[0.065, 0.015]} />
-        <meshBasicMaterial color={hairColor} />
-      </mesh>
-      <mesh position={[0.065, 1.635, 0.154]}>
-        <planeGeometry args={[0.065, 0.015]} />
-        <meshBasicMaterial color={hairColor} />
-      </mesh>
-      {/* Mouth / smile */}
-      <mesh position={[0, 1.5, 0.154]}>
-        <planeGeometry args={[0.085, 0.018]} />
-        <meshBasicMaterial color="#6e2c23" />
-      </mesh>
-
-      {/* Hair styles */}
-      {hairStyle === 'short' && (
-        <mesh position={[0, 1.71, -0.01]}>
-          <boxGeometry args={[0.32, 0.11, 0.32]} />
-          <meshStandardMaterial color={hairColor} roughness={0.8} />
+      {/* Head + Face + Hair pivoted at neck for expressive nods & talking mouth */}
+      <group ref={headRef} position={[0, 1.41, 0]}>
+        <mesh position={[0, 0.15, 0]}>
+          <boxGeometry args={[0.3, 0.31, 0.3]} />
+          <meshStandardMaterial color={skinColor} roughness={0.58} />
         </mesh>
-      )}
-      {hairStyle === 'long' && (
-        <>
-          <mesh position={[0, 1.71, -0.02]}>
-            <boxGeometry args={[0.34, 0.12, 0.34]} />
-            <meshStandardMaterial color={hairColor} roughness={0.75} />
-          </mesh>
-          <mesh position={[0, 1.52, -0.14]}>
-            <boxGeometry args={[0.34, 0.42, 0.1]} />
-            <meshStandardMaterial color={hairColor} roughness={0.75} />
-          </mesh>
-          <mesh position={[-0.15, 1.54, 0]}>
-            <boxGeometry args={[0.06, 0.34, 0.24]} />
-            <meshStandardMaterial color={hairColor} roughness={0.75} />
-          </mesh>
-          <mesh position={[0.15, 1.54, 0]}>
-            <boxGeometry args={[0.06, 0.34, 0.24]} />
-            <meshStandardMaterial color={hairColor} roughness={0.75} />
-          </mesh>
-        </>
-      )}
-      {hairStyle === 'curly' && (
-        <mesh position={[0, 1.73, -0.01]}>
-          <sphereGeometry args={[0.2, 10, 8]} />
-          <meshStandardMaterial color={hairColor} roughness={0.9} />
+
+        {/* Face: eyes, pupils, eyebrows */}
+        <mesh position={[-0.065, 0.18, 0.152]}>
+          <planeGeometry args={[0.055, 0.045]} />
+          <meshBasicMaterial color="#ffffff" />
         </mesh>
-      )}
-      {hairStyle === 'cap' && (
-        <>
-          <mesh position={[0, 1.71, 0]}>
-            <boxGeometry args={[0.33, 0.11, 0.33]} />
-            <meshStandardMaterial color={shirtColor} roughness={0.5} />
+        <mesh position={[0.065, 0.18, 0.152]}>
+          <planeGeometry args={[0.055, 0.045]} />
+          <meshBasicMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[-0.062, 0.18, 0.155]}>
+          <planeGeometry args={[0.028, 0.032]} />
+          <meshBasicMaterial color="#111118" />
+        </mesh>
+        <mesh position={[0.062, 0.18, 0.155]}>
+          <planeGeometry args={[0.028, 0.032]} />
+          <meshBasicMaterial color="#111118" />
+        </mesh>
+        <mesh position={[-0.065, 0.225, 0.154]}>
+          <planeGeometry args={[0.065, 0.015]} />
+          <meshBasicMaterial color={hairColor} />
+        </mesh>
+        <mesh position={[0.065, 0.225, 0.154]}>
+          <planeGeometry args={[0.065, 0.015]} />
+          <meshBasicMaterial color={hairColor} />
+        </mesh>
+
+        {/* Animated talking mouth */}
+        <mesh ref={mouthRef} position={[0, 0.085, 0.155]}>
+          <planeGeometry args={[0.088, 0.022]} />
+          <meshBasicMaterial color="#4a151b" />
+        </mesh>
+
+        {/* Hair styles */}
+        {hairStyle === 'short' && (
+          <mesh position={[0, 0.3, -0.01]}>
+            <boxGeometry args={[0.32, 0.11, 0.32]} />
+            <meshStandardMaterial color={hairColor} roughness={0.8} />
           </mesh>
-          <mesh position={[0, 1.67, 0.2]}>
-            <boxGeometry args={[0.3, 0.03, 0.16]} />
-            <meshStandardMaterial color={jacketColor ?? '#111118'} roughness={0.5} />
+        )}
+        {hairStyle === 'long' && (
+          <>
+            <mesh position={[0, 0.3, -0.02]}>
+              <boxGeometry args={[0.34, 0.12, 0.34]} />
+              <meshStandardMaterial color={hairColor} roughness={0.75} />
+            </mesh>
+            <mesh position={[0, 0.11, -0.14]}>
+              <boxGeometry args={[0.34, 0.42, 0.1]} />
+              <meshStandardMaterial color={hairColor} roughness={0.75} />
+            </mesh>
+            <mesh position={[-0.15, 0.13, 0]}>
+              <boxGeometry args={[0.06, 0.34, 0.24]} />
+              <meshStandardMaterial color={hairColor} roughness={0.75} />
+            </mesh>
+            <mesh position={[0.15, 0.13, 0]}>
+              <boxGeometry args={[0.06, 0.34, 0.24]} />
+              <meshStandardMaterial color={hairColor} roughness={0.75} />
+            </mesh>
+          </>
+        )}
+        {hairStyle === 'curly' && (
+          <mesh position={[0, 0.32, -0.01]}>
+            <sphereGeometry args={[0.2, 10, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.9} />
           </mesh>
-        </>
-      )}
+        )}
+        {hairStyle === 'cap' && (
+          <>
+            <mesh position={[0, 0.3, 0]}>
+              <boxGeometry args={[0.33, 0.11, 0.33]} />
+              <meshStandardMaterial color={shirtColor} roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.26, 0.2]}>
+              <boxGeometry args={[0.3, 0.03, 0.16]} />
+              <meshStandardMaterial color={jacketColor ?? '#111118'} roughness={0.5} />
+            </mesh>
+          </>
+        )}
+      </group>
 
       {/* Optional friend ring halo at feet */}
       {accentColor && (
@@ -481,11 +557,32 @@ const FRIEND_PALETTES: Array<{
   hair: string;
   hairStyle: HairStyle;
 }> = [
-  { shirt: '#f8fafc', jacket: '#ff3e7f', pants: '#1e293b', skin: '#f1c27d', hair: '#231709', hairStyle: 'short' },
+  {
+    shirt: '#f8fafc',
+    jacket: '#ff3e7f',
+    pants: '#1e293b',
+    skin: '#f1c27d',
+    hair: '#231709',
+    hairStyle: 'short',
+  },
   { shirt: '#38e8ff', pants: '#0f172a', skin: '#e0ac69', hair: '#111118', hairStyle: 'long' },
-  { shirt: '#ffd166', jacket: '#1e293b', pants: '#334155', skin: '#c68642', hair: '#2b1b12', hairStyle: 'cap' },
+  {
+    shirt: '#ffd166',
+    jacket: '#1e293b',
+    pants: '#334155',
+    skin: '#c68642',
+    hair: '#2b1b12',
+    hairStyle: 'cap',
+  },
   { shirt: '#f43f5e', pants: '#1e1b4b', skin: '#ffdbac', hair: '#6b3e26', hairStyle: 'long' },
-  { shirt: '#a855f7', jacket: '#111827', pants: '#1f2937', skin: '#d89b65', hair: '#18141e', hairStyle: 'curly' },
+  {
+    shirt: '#a855f7',
+    jacket: '#111827',
+    pants: '#1f2937',
+    skin: '#d89b65',
+    hair: '#18141e',
+    hairStyle: 'curly',
+  },
 ];
 
 interface FriendGroupProps {
@@ -546,7 +643,13 @@ export function NightSkyBackdrop() {
   return (
     <group>
       {/* Moon */}
-      <ToonSphere args={[0.55, 16, 16]} position={[3.6, 4.9, -7.5]} color="#fff5d6" emissive="#ffe599" emissiveIntensity={0.85} />
+      <ToonSphere
+        args={[0.55, 16, 16]}
+        position={[3.6, 4.9, -7.5]}
+        color="#fff5d6"
+        emissive="#ffe599"
+        emissiveIntensity={0.85}
+      />
       {/* Stars */}
       {stars.map((pos, idx) => (
         <mesh key={idx} position={pos as Vec3}>
@@ -596,8 +699,18 @@ export function PottedPlant({ position }: { position: Vec3 }) {
   return (
     <group position={position}>
       <ToonCylinder args={[0.24, 0.18, 0.42, 8]} position={[0, 0.21, 0]} color="#9c4a2d" />
-      <ToonBox args={[0.38, 0.48, 0.38]} position={[0, 0.62, 0]} rotation={[0.1, 0.5, 0.1]} color="#2d8a56" />
-      <ToonBox args={[0.28, 0.42, 0.28]} position={[0, 0.92, 0]} rotation={[-0.1, 1.1, -0.1]} color="#3db36f" />
+      <ToonBox
+        args={[0.38, 0.48, 0.38]}
+        position={[0, 0.62, 0]}
+        rotation={[0.1, 0.5, 0.1]}
+        color="#2d8a56"
+      />
+      <ToonBox
+        args={[0.28, 0.42, 0.28]}
+        position={[0, 0.92, 0]}
+        rotation={[-0.1, 1.1, -0.1]}
+        color="#3db36f"
+      />
     </group>
   );
 }

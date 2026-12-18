@@ -27,6 +27,7 @@ import type {
   ArchetypeView,
   GameZone,
   NpcDialogueView,
+  NpcSubtopic,
   NpcTopic,
   RunSummary,
   RunView,
@@ -187,12 +188,13 @@ export function PlayPage() {
   const handleNpcTalk = async (
     npcId: string,
     topic: NpcTopic,
+    subtopic?: NpcSubtopic,
   ): Promise<NpcDialogueView | null> => {
     if (!run || busy) return null;
     setError(null);
     setBusy(true);
     try {
-      const result = await handleTalkToNpc(run.id, npcId, topic, locale);
+      const result = await handleTalkToNpc(run.id, npcId, topic, locale, subtopic);
       await syncRunResult(result.run);
       return result.dialogue;
     } catch (err) {
@@ -229,10 +231,7 @@ export function PlayPage() {
     }
   };
 
-  const handleCupShare = async (
-    npcId: string,
-    drinkCode: string,
-  ): Promise<string | null> => {
+  const handleCupShare = async (npcId: string, drinkCode: string): Promise<string | null> => {
     if (!run || busy) return null;
     setError(null);
     setBusy(true);

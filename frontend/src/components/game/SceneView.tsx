@@ -5,6 +5,7 @@ import type { ActionOptions, DrinkPace } from '@/services/game.service';
 import type {
   GameZone,
   NpcDialogueView,
+  NpcSubtopic,
   NpcTopic,
   RunActionView,
   RunView,
@@ -15,6 +16,17 @@ import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
 import { NpcChatModal } from './NpcChatModal';
 import { PhoneModal } from './PhoneModal';
+import {
+  playDrinkSound,
+  playFoodSound,
+  playPickupSound,
+  playShareDrinkSound,
+  playSipSound,
+  playTalkSound,
+  startClubMusic,
+  stopClubMusic,
+  unlockGameAudio,
+} from '@/audio/gameAudio';
 import { DRINK_SPECS, isDrinkCode } from './scene/drinkStyles';
 import type { HandAnimation, HandAnimType, HeldDrink } from './scene/FirstPersonHand';
 import { resolveZoneInteractables, type ResolvedInteractable } from './scene/interactables';
@@ -32,7 +44,11 @@ interface SceneViewProps {
   onChoosePlan: (plan: SelectableNightPlan) => void;
   onPickupId: () => void;
   onBuyTicket: () => void;
-  onTalkToNpc: (npcId: string, topic: NpcTopic) => Promise<NpcDialogueView | null>;
+  onTalkToNpc: (
+    npcId: string,
+    topic: NpcTopic,
+    subtopic?: NpcSubtopic,
+  ) => Promise<NpcDialogueView | null>;
   onShareDrink: (npcId: string, drinkCode: string) => Promise<string | null>;
 }
 
@@ -87,7 +103,7 @@ export function SceneView({
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
   const activeNpc = useMemo(
-    () => (activeNpcId ? (run.zoneNpcs ?? []).find((n) => n.id === activeNpcId) ?? null : null),
+    () => (activeNpcId ? ((run.zoneNpcs ?? []).find((n) => n.id === activeNpcId) ?? null) : null),
     [activeNpcId, run.zoneNpcs],
   );
 
@@ -127,7 +143,9 @@ export function SceneView({
   const interactables = useMemo(
     () =>
       resolveZoneInteractables(run, {
-        boardCombiLabel: isEs ? 'Subir a la Combi rumbo al Boliche' : 'Board the Party Van to the Club',
+        boardCombiLabel: isEs
+          ? 'Subir a la Combi rumbo al Boliche'
+          : 'Board the Party Van to the Club',
         exitCombiLabel: isEs ? 'Bajarse de la Combi' : 'Step out of the Party Van',
         enterClubBouncerLabel: isEs
           ? 'Entrar al Boliche (Control de Patovicas)'
@@ -188,6 +206,15 @@ export function SceneView({
     }
   }, [anyModalOpen, playHandAnim, run.pendingEvent]);
 
+  useEffect(() => {
+    if (run.phase === 'club') {
+      startClubMusic();
+    } else {
+      stopClubMusic();
+    }
+    return stopClubMusic;
+  }, [run.phase]);
+
   const handleGrabDrink = useCallback((action: RunActionView, mixRatio?: number) => {
     const spec = DRINK_SPECS[action.code];
     const totalSips = spec?.sips ?? 4;
@@ -200,6 +227,7 @@ export function SceneView({
       playerSips: 0,
       sipTimestamps: [],
     });
+    playDrinkSound();
     setMixerOpen(false);
   }, []);
 
@@ -225,6 +253,7 @@ export function SceneView({
     if (now - lastSipAtRef.current < 480) return;
     lastSipAtRef.current = now;
 
+    playSipSound();
     playHandAnim('sip');
     const nextTimestamps = [...drink.sipTimestamps, now];
     const nextPlayerSips = drink.playerSips + 1;
@@ -250,6 +279,7 @@ export function SceneView({
       playHandAnim('share');
       const reply = await onShareDrink(npcId, drink.code);
       if (!reply) return null;
+      playShareDrinkSound();
 
       const isBouncer = npcId === 'marcos' || npcId === 'rolo';
       if (!isBouncer) {
@@ -281,11 +311,13 @@ export function SceneView({
 
     if (item.kind === 'npc') {
       setActiveNpcId(item.targetCode);
+      playTalkSound();
       playHandAnim('chat');
       return true;
     }
 
     if (item.kind === 'pickup-id') {
+      playPickupSound();
       onPickupId();
       return false;
     }
@@ -308,8 +340,10 @@ export function SceneView({
         handleGrabDrink(item.action);
         return false;
       }
-      if (item.targetCode === 'street-food') playHandAnim('eat');
-      else if (item.targetCode === 'socialize') playHandAnim('chat');
+      if (item.targetCode === 'street-food') {
+        playFoodSound();
+        playHandAnim('eat');
+      } else if (item.targetCode === 'socialize') playHandAnim('chat');
       else if (item.targetCode === 'dance') playHandAnim('dance');
       onAction(item.targetCode);
       return false;
@@ -350,44 +384,30 @@ export function SceneView({
     t.game.hud.finishDrinkFirst,
   ]);
 
-  // [P] phone; [E] interact; [R] share cup with focused NPC; Left click sips/interacts
+  // [P] phone; [E] interact or sip; the mouse only controls the view
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'KeyE') unlockGameAudio();
       if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !bouncerOpen && !activeNpc) {
         e.preventDefault();
         setPhoneOpen((prev) => !prev);
         return;
       }
-      if (e.code === 'KeyR' && !run.pendingEvent && !anyModalOpen) {
-        const item = focusedRef.current;
-        if (heldRef.current && item?.kind === 'npc') {
-          e.preventDefault();
-          void shareCupSipWithNpc(item.targetCode);
-        }
-        return;
-      }
-      if (e.code === 'KeyE' && !run.pendingEvent && !anyModalOpen) {
+      if (e.code === 'KeyE' && !e.repeat && !run.pendingEvent && !anyModalOpen) {
         e.preventDefault();
-        triggerFocused();
+        if (focusedRef.current?.kind !== 'npc' && heldRef.current) {
+          takeSip();
+        } else {
+          triggerFocused();
+        }
       }
     };
     const handleMouseDown = (e: MouseEvent) => {
       if (e.button !== 0 || run.pendingEvent || anyModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, .modal-backdrop, .fps-quick-menu')) return;
-
-      const wasLocked = document.pointerLockElement === stageRef.current;
-
-      if (heldRef.current) {
-        if (!wasLocked) {
-          stageRef.current?.requestPointerLock?.();
-        }
-        takeSip();
-        return;
-      }
-
-      const openedModal = triggerFocused();
-      if (!openedModal && !wasLocked) {
+      unlockGameAudio();
+      if (document.pointerLockElement !== stageRef.current) {
         stageRef.current?.requestPointerLock?.();
       }
     };
@@ -398,20 +418,16 @@ export function SceneView({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [
-    activeNpc,
-    anyModalOpen,
-    bouncerOpen,
-    mixerOpen,
-    run.pendingEvent,
-    shareCupSipWithNpc,
-    takeSip,
-    triggerFocused,
-  ]);
+  }, [activeNpc, anyModalOpen, bouncerOpen, mixerOpen, run.pendingEvent, takeSip]);
 
   const handleNpcTopicSelect = useCallback(
-    async (npcId: string, topic: NpcTopic): Promise<NpcDialogueView | null> => {
-      const dialogue = await onTalkToNpc(npcId, topic);
+    async (
+      npcId: string,
+      topic: NpcTopic,
+      subtopic?: NpcSubtopic,
+    ): Promise<NpcDialogueView | null> => {
+      playTalkSound();
+      const dialogue = await onTalkToNpc(npcId, topic, subtopic);
       if (dialogue) {
         if (dialogue.fightTriggered) {
           playHandAnim('fight');
@@ -444,6 +460,8 @@ export function SceneView({
           inBed={inBed}
           inCombiSeat={inCombiSeat}
           frozen={Boolean(run.pendingEvent) || anyModalOpen}
+          talkingNpcId={activeNpcId}
+          npcMouthMoving={Boolean(activeNpcId) && !busy}
           zoneNpcs={run.zoneNpcs ?? []}
           interactables={interactables}
           focusedId={focused?.id ?? null}

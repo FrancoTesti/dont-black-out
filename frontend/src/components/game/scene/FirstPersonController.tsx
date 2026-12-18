@@ -9,6 +9,9 @@ const STANDING_EYE_HEIGHT = 1.6;
 const BED_EYE_HEIGHT = 1.06;
 const BED_POSITION: [number, number] = [-1.85, -2.15];
 const BED_GETUP_POSITION: [number, number] = [-0.42, -1.35];
+const COMBI_SEAT_EYE_HEIGHT = 1.16;
+const COMBI_SEAT_POSITION: [number, number] = [-0.92, 1.35];
+const COMBI_STAND_POSITION: [number, number] = [0, 1.35];
 const LOOK_SENSITIVITY = 0.0022;
 const BASE_SPEED = 3.8;
 
@@ -43,9 +46,12 @@ interface FirstPersonControllerProps {
   zone: GameZone;
   alcohol: number;
   inBed: boolean;
+  inCombiSeat: boolean;
   frozen: boolean;
+  activeNpcIds: Set<string>;
   interactables: ResolvedInteractable[];
   onLeaveBed: () => void;
+  onLeaveCombiSeat: () => void;
   onFocusChange: (item: ResolvedInteractable | null) => void;
 }
 
@@ -59,9 +65,12 @@ export function FirstPersonController({
   zone,
   alcohol,
   inBed,
+  inCombiSeat,
   frozen,
+  activeNpcIds,
   interactables,
   onLeaveBed,
+  onLeaveCombiSeat,
   onFocusChange,
 }: FirstPersonControllerProps) {
   const { camera } = useThree();
@@ -76,16 +85,22 @@ export function FirstPersonController({
   const interactablesRef = useRef(interactables);
   const onFocusRef = useRef(onFocusChange);
   const onLeaveBedRef = useRef(onLeaveBed);
+  const onLeaveSeatRef = useRef(onLeaveCombiSeat);
   const frozenRef = useRef(frozen);
   const inBedRef = useRef(inBed);
+  const inSeatRef = useRef(inCombiSeat);
+  const activeNpcIdsRef = useRef(activeNpcIds);
 
   interactablesRef.current = interactables;
   onFocusRef.current = onFocusChange;
   onLeaveBedRef.current = onLeaveBed;
+  onLeaveSeatRef.current = onLeaveCombiSeat;
   frozenRef.current = frozen;
   inBedRef.current = inBed;
+  inSeatRef.current = inCombiSeat;
+  activeNpcIdsRef.current = activeNpcIds;
 
-  // Position player when entering a room (or spawning in bed on start)
+  // Position player when entering a room (bed in bedroom, seat in combi, or normal spawn)
   useEffect(() => {
     const bounds = ZONE_BOUNDS[zone];
     velRef.current.set(0, 0, 0);
@@ -97,6 +112,11 @@ export function FirstPersonController({
       yawRef.current = -2.42;
       pitchRef.current = -0.06;
       eyeHeightRef.current = BED_EYE_HEIGHT;
+    } else if (zone === 'combi' && inSeatRef.current) {
+      posRef.current.set(COMBI_SEAT_POSITION[0], 0, COMBI_SEAT_POSITION[1]);
+      yawRef.current = -0.35;
+      pitchRef.current = -0.03;
+      eyeHeightRef.current = COMBI_SEAT_EYE_HEIGHT;
     } else {
       posRef.current.set(bounds.spawn[0], 0, bounds.spawn[2]);
       yawRef.current = bounds.spawnYaw ?? 0;
@@ -118,6 +138,19 @@ export function FirstPersonController({
     }
   }, [inBed, zone]);
 
+  // Stand up into the combi center aisle when leaving the combi seat
+  useEffect(() => {
+    if (zone === 'combi' && !inCombiSeat) {
+      const distToSeat = Math.hypot(
+        posRef.current.x - COMBI_SEAT_POSITION[0],
+        posRef.current.z - COMBI_SEAT_POSITION[1],
+      );
+      if (distToSeat < 0.65) {
+        posRef.current.set(COMBI_STAND_POSITION[0], 0, COMBI_STAND_POSITION[1]);
+      }
+    }
+  }, [inCombiSeat, zone]);
+
   // Keyboard & mouse-look listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -134,11 +167,13 @@ export function FirstPersonController({
         ].includes(e.code)
       ) {
         keysRef.current.add(e.code);
-        if (inBedRef.current && !frozenRef.current) {
-          onLeaveBedRef.current();
+        if (!frozenRef.current) {
+          if (inBedRef.current) onLeaveBedRef.current();
+          if (inSeatRef.current) onLeaveSeatRef.current();
         }
-      } else if (e.code === 'Space' && inBedRef.current && !frozenRef.current) {
-        onLeaveBedRef.current();
+      } else if (e.code === 'Space' && !frozenRef.current) {
+        if (inBedRef.current) onLeaveBedRef.current();
+        if (inSeatRef.current) onLeaveSeatRef.current();
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -174,10 +209,12 @@ export function FirstPersonController({
     const t = clock.getElapsedTime();
     const drunk = Math.max(0, (alcohol - 20) / 80);
     const lyingInBed = zone === 'bedroom' && inBed;
+    const sittingInCombi = zone === 'combi' && inCombiSeat;
+    const seatedOrLying = lyingInBed || sittingInCombi;
 
     let moveZ = 0;
     let moveX = 0;
-    if (!frozen && !lyingInBed) {
+    if (!frozen && !seatedOrLying) {
       const keys = keysRef.current;
       if (keys.has('KeyW') || keys.has('ArrowUp')) moveZ -= 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) moveZ += 1;
@@ -196,11 +233,11 @@ export function FirstPersonController({
 
     const isMoving = tempWish.lengthSq() > 0.01;
     const speed = BASE_SPEED * (1 - drunk * 0.25);
-    const targetVx = lyingInBed
+    const targetVx = seatedOrLying
       ? 0
       : tempWish.x * speed +
         (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.x : Math.sin(t * 1.3) * drunk * 0.28);
-    const targetVz = lyingInBed
+    const targetVz = seatedOrLying
       ? 0
       : tempWish.z * speed +
         (isMoving ? Math.sin(t * 2.7) * drunk * 1.45 * tempRight.z : Math.cos(t * 1.1) * drunk * 0.28);
@@ -211,11 +248,11 @@ export function FirstPersonController({
     velRef.current.z = THREE.MathUtils.lerp(velRef.current.z, targetVz, accel);
 
     const bounds = ZONE_BOUNDS[zone];
-    if (!lyingInBed) {
+    if (!seatedOrLying) {
       posRef.current.x += velRef.current.x * dt;
       posRef.current.z += velRef.current.z * dt;
 
-      const obstacles = getZoneObstacles(zone, false);
+      const obstacles = getZoneObstacles(zone, activeNpcIdsRef.current);
       for (const box of obstacles) {
         resolveCircleAabb(posRef.current, box, PLAYER_RADIUS);
       }
@@ -224,7 +261,11 @@ export function FirstPersonController({
       posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, bounds.minZ, bounds.maxZ);
     }
 
-    const targetEye = lyingInBed ? BED_EYE_HEIGHT : STANDING_EYE_HEIGHT;
+    const targetEye = lyingInBed
+      ? BED_EYE_HEIGHT
+      : sittingInCombi
+        ? COMBI_SEAT_EYE_HEIGHT
+        : STANDING_EYE_HEIGHT;
     eyeHeightRef.current = THREE.MathUtils.lerp(
       eyeHeightRef.current,
       targetEye,
@@ -235,9 +276,12 @@ export function FirstPersonController({
     if (horizSpeed > 0.2) {
       walkCycleRef.current += dt * (6.5 + horizSpeed * 1.1);
     }
-    const bobY = Math.sin(walkCycleRef.current * 2) * Math.min(horizSpeed / BASE_SPEED, 1) * 0.045;
+    const roadBump = zone === 'combi' ? Math.sin(t * 9.5) * 0.011 : 0;
+    const bobY =
+      Math.sin(walkCycleRef.current * 2) * Math.min(horizSpeed / BASE_SPEED, 1) * 0.045 +
+      roadBump;
     const breathY = Math.sin(t * 1.9) * (0.018 + drunk * 0.045);
-    const swayX = lyingInBed ? 0 : Math.sin(t * (1.5 + drunk * 1.2)) * drunk * 0.14;
+    const swayX = seatedOrLying ? 0 : Math.sin(t * (1.5 + drunk * 1.2)) * drunk * 0.14;
 
     camera.position.set(
       posRef.current.x + swayX,

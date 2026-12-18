@@ -8,6 +8,7 @@ import {
   moveSchema,
   npcTalkSchema,
   runIdParamSchema,
+  shareDrinkSchema,
 } from '../schemas/game.schema';
 import type { CallerContext, GameService } from '../services/game.service';
 import { resolveRequestLocale } from '../shared/locale';
@@ -92,6 +93,46 @@ export class GameController {
     }
   };
 
+  boardCombi = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.boardCombi(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  exitCombi = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const locale = resolveRequestLocale(req);
+      const run = await this.gameService.exitCombi(runId, readCaller(req), locale);
+      res.json({ run });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  shareDrink = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const runId = runIdParamSchema.parse(req.params.id);
+      const { npcId, drinkCode } = shareDrinkSchema.parse(req.body);
+      const locale = resolveRequestLocale(req);
+      const result = await this.gameService.shareDrink(
+        runId,
+        npcId,
+        drinkCode,
+        readCaller(req),
+        locale,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
   goToClub = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const runId = runIdParamSchema.parse(req.params.id);
@@ -107,7 +148,7 @@ export class GameController {
   performAction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const runId = runIdParamSchema.parse(req.params.id);
-      const { consumableCode, mixRatio, pace } = actionSchema.parse(req.body);
+      const { consumableCode, mixRatio, pace, drinkFraction } = actionSchema.parse(req.body);
       const locale = resolveRequestLocale(req);
       const run = await this.gameService.performAction(
         runId,
@@ -116,6 +157,7 @@ export class GameController {
         locale,
         mixRatio,
         pace,
+        drinkFraction,
       );
       res.json({ run });
     } catch (err) {

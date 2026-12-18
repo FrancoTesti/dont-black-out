@@ -1,8 +1,10 @@
 import type { Locale } from '@/i18n/types';
 import {
+  boardCombi,
   buyTicket,
   choosePlan,
   createRun,
+  exitCombi,
   getRun,
   getRunSummary,
   goToClub,
@@ -10,6 +12,7 @@ import {
   performAction,
   pickupId,
   resolveEventChoice,
+  shareDrink,
   talkToNpc,
   type ActionOptions,
 } from '@/services/game.service';
@@ -84,6 +87,25 @@ export async function handlePickupId(runId: number, locale: Locale): Promise<Run
 export async function handleBuyTicket(runId: number, locale: Locale): Promise<RunView> {
   const { run } = await buyTicket(runId, locale, readGuestToken(runId));
   return run;
+}
+
+export async function handleBoardCombi(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await boardCombi(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleExitCombi(runId: number, locale: Locale): Promise<RunView> {
+  const { run } = await exitCombi(runId, locale, readGuestToken(runId));
+  return run;
+}
+
+export async function handleShareDrink(
+  runId: number,
+  npcId: string,
+  drinkCode: string,
+  locale: Locale,
+): Promise<{ run: RunView; reply: string; affinityAfter: number; becameFriends: boolean }> {
+  return shareDrink(runId, npcId, drinkCode, locale, readGuestToken(runId));
 }
 
 export async function handleGoToClub(

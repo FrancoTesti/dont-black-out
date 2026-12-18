@@ -6,6 +6,8 @@ const GAME_ZONES = [
   'kitchen',
   'pregame_restroom',
   'pregame_patio',
+  'combi',
+  'club_entrance',
   'dance_floor',
   'bar',
   'club_restroom',
@@ -30,6 +32,7 @@ export const actionSchema = z
     consumableCode: z.string().trim().min(1).max(40),
     mixRatio: z.number().int().min(0).max(100).optional(),
     pace: z.enum(['slow', 'normal', 'fast']).optional(),
+    drinkFraction: z.number().min(0.05).max(1).optional(),
   })
   .strict();
 
@@ -49,6 +52,13 @@ export const npcTalkSchema = z
   .object({
     npcId: z.string().trim().min(1).max(40),
     topic: z.enum(['football', 'university', 'school', 'music', 'vibe', 'rude']),
+  })
+  .strict();
+
+export const shareDrinkSchema = z
+  .object({
+    npcId: z.string().trim().min(1).max(40),
+    drinkCode: z.string().trim().min(1).max(40),
   })
   .strict();
 

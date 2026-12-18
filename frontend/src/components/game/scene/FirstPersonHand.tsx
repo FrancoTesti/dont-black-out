@@ -9,10 +9,11 @@ export interface HeldDrink {
   mixRatio?: number;
   sipsLeft: number;
   totalSips: number;
+  playerSips: number;
   sipTimestamps: number[];
 }
 
-export type HandAnimType = 'sip' | 'eat' | 'chat' | 'dance' | 'fight';
+export type HandAnimType = 'sip' | 'share' | 'eat' | 'chat' | 'dance' | 'fight';
 
 export interface HandAnimation {
   type: HandAnimType;
@@ -158,6 +159,7 @@ export function FirstPersonHand({ heldDrink, animation }: FirstPersonHandProps) 
     if (!animation) return;
     const durations: Record<HandAnimType, number> = {
       sip: 0.58,
+      share: 0.72,
       eat: 0.85,
       chat: 0.95,
       dance: 1.5,
@@ -208,6 +210,13 @@ export function FirstPersonHand({ heldDrink, animation }: FirstPersonHandProps) 
           rz = THREE.MathUtils.lerp(-0.44, -0.28, wave);
           rRotX = wave * 0.85;
           rRotZ = wave * 0.42;
+        } else if (active.type === 'share') {
+          // Extend glass forward to share a sip with a friend
+          rx = THREE.MathUtils.lerp(0.27, 0.08, wave);
+          ry = THREE.MathUtils.lerp(-0.22, -0.1, wave);
+          rz = THREE.MathUtils.lerp(-0.44, -0.78, wave);
+          rRotX = -wave * 0.28;
+          rRotZ = -wave * 0.1;
         } else if (active.type === 'eat') {
           const bite = Math.sin(p * Math.PI * 3) * 0.5 + 0.5;
           rx = THREE.MathUtils.lerp(0.28, 0.06, wave);

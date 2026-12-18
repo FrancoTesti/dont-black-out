@@ -5,6 +5,8 @@ import type { NpcDialogueView, NpcTopic, ZoneNpcView } from '@/types/api';
 interface NpcChatModalProps {
   npc: ZoneNpcView;
   busy: boolean;
+  heldDrinkName?: string | null;
+  onShareDrink?: (npcId: string) => Promise<string | null>;
   onSelectTopic: (npcId: string, topic: NpcTopic) => Promise<NpcDialogueView | null>;
   onClose: () => void;
 }
@@ -36,6 +38,8 @@ function getBarColor(affinity: number, hostile: boolean, befriended: boolean): s
 export function NpcChatModal({
   npc,
   busy,
+  heldDrinkName,
+  onShareDrink,
   onSelectTopic,
   onClose,
 }: NpcChatModalProps) {
@@ -81,6 +85,25 @@ export function NpcChatModal({
       setShaking(true);
       window.setTimeout(() => setShaking(false), 650);
     }
+  };
+
+  const handleShareClick = async () => {
+    if (busy || !onShareDrink || !heldDrinkName) return;
+    const reply = await onShareDrink(npc.id);
+    if (!reply) return;
+    setLastDelta(16);
+    setTurns((prev) => [
+      ...prev.slice(-3),
+      {
+        playerLine: isEs
+          ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
+          : `🥤 Here, share a sip of my ${heldDrinkName}.`,
+        npcReply: reply,
+        delta: 16,
+        becameFriends: false,
+        fightTriggered: false,
+      },
+    ]);
   };
 
   const barColor = getBarColor(npc.affinity, npc.hostile, npc.befriended);
@@ -154,6 +177,20 @@ export function NpcChatModal({
             </div>
           ))}
         </div>
+
+        {/* Share held cup action */}
+        {heldDrinkName && onShareDrink && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={handleShareClick}
+          >
+            {isEs
+              ? `🥤 Compartir vaso de ${heldDrinkName} (+Agrado, menos alcohol para vos)`
+              : `🥤 Share cup of ${heldDrinkName} (+Affinity, less alcohol for you)`}
+          </button>
+        )}
 
         {/* Topic buttons */}
         <div className="npc-topic-label">

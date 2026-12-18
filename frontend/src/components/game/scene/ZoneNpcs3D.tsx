@@ -103,31 +103,42 @@ export function ZoneNpcs3D({ zone, zoneNpcs, focusedId }: ZoneNpcs3DProps) {
     return map;
   }, [zoneNpcs]);
 
+  const visiblePlacements = useMemo(
+    () =>
+      zoneNpcs.length > 0
+        ? placements.filter((p) => stateById.has(p.id))
+        : placements,
+    [placements, stateById, zoneNpcs.length],
+  );
+
   return (
     <group>
-      {placements.map((npc: NpcPlacement, idx: number) => {
+      {visiblePlacements.map((npc: NpcPlacement, idx: number) => {
         const state = stateById.get(npc.id);
         const affinity = state?.affinity ?? 50;
         const befriended = state?.befriended ?? false;
         const hostile = state?.hostile ?? false;
         const isFocused = focusedId === `npc-${npc.id}`;
+        const s = npc.scale ?? 1;
 
         return (
           <group key={npc.id} position={npc.pos}>
-            <StylizedCharacter
-              position={[0, 0, 0]}
-              rotationY={npc.rotY}
-              shirtColor={npc.shirt}
-              jacketColor={npc.jacket}
-              pantsColor={npc.pants}
-              skinColor={npc.skin}
-              hairColor={npc.hair}
-              hairStyle={npc.hairStyle}
-              bobSpeed={npc.dancing ? 4.6 + (idx % 5) * 0.35 : 2.1 + (idx % 3) * 0.3}
-              bobAmount={npc.dancing ? 0.075 : 0.025}
-              phaseOffset={idx * 0.7}
-              handsUp={npc.handsUp}
-            />
+            <group scale={[s, s, s]}>
+              <StylizedCharacter
+                position={[0, 0, 0]}
+                rotationY={npc.rotY}
+                shirtColor={npc.shirt}
+                jacketColor={npc.jacket}
+                pantsColor={npc.pants}
+                skinColor={npc.skin}
+                hairColor={npc.hair}
+                hairStyle={npc.hairStyle}
+                bobSpeed={npc.dancing ? 4.6 + (idx % 5) * 0.35 : 2.1 + (idx % 3) * 0.3}
+                bobAmount={npc.dancing ? 0.075 : 0.025}
+                phaseOffset={idx * 0.7}
+                handsUp={npc.handsUp}
+              />
+            </group>
             <NameplateSprite
               name={npc.name}
               affinity={affinity}

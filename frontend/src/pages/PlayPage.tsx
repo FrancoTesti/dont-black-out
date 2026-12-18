@@ -7,8 +7,10 @@ import { TopBar } from '@/components/ui/TopBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { handleLoadArchetypes } from '@/handlers/catalog.handler';
 import {
+  handleBoardCombi,
   handleBuyTicket,
   handleChoosePlan,
+  handleExitCombi,
   handleGoToClub,
   handleLoadRun,
   handleLoadSummary,
@@ -16,13 +18,13 @@ import {
   handlePerformAction,
   handlePickupId,
   handleResolveEventChoice,
+  handleShareDrink,
   handleStartRun,
   handleTalkToNpc,
 } from '@/handlers/game.handler';
 import type { ActionOptions } from '@/services/game.service';
 import type {
   ArchetypeView,
-  BusChoice,
   GameZone,
   NpcDialogueView,
   NpcTopic,
@@ -130,12 +132,38 @@ export function PlayPage() {
     }
   };
 
-  const handleClubClick = async (busChoice?: BusChoice) => {
+  const handleCombiBoard = async () => {
     if (!run || busy) return;
     setError(null);
     setBusy(true);
     try {
-      await syncRunResult(await handleGoToClub(run.id, locale, busChoice));
+      await syncRunResult(await handleBoardCombi(run.id, locale));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCombiExit = async () => {
+    if (!run || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await syncRunResult(await handleExitCombi(run.id, locale));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClubClick = async () => {
+    if (!run || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await syncRunResult(await handleGoToClub(run.id, locale));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.errorGeneric);
     } finally {
@@ -201,6 +229,25 @@ export function PlayPage() {
     }
   };
 
+  const handleCupShare = async (
+    npcId: string,
+    drinkCode: string,
+  ): Promise<string | null> => {
+    if (!run || busy) return null;
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await handleShareDrink(run.id, npcId, drinkCode, locale);
+      await syncRunResult(result.run);
+      return result.reply;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.app.errorGeneric);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleActionClick = async (code: string, options?: ActionOptions) => {
     if (!run || busy) return;
     setError(null);
@@ -242,11 +289,14 @@ export function PlayPage() {
           error={error}
           onAction={handleActionClick}
           onMoveZone={handleZoneClick}
+          onBoardCombi={handleCombiBoard}
+          onExitCombi={handleCombiExit}
           onGoToClub={handleClubClick}
           onChoosePlan={handlePlanSelect}
           onPickupId={handleIdPickup}
           onBuyTicket={handleTicketBuy}
           onTalkToNpc={handleNpcTalk}
+          onShareDrink={handleCupShare}
         />
         {run.pendingEvent && (
           <EventModal event={run.pendingEvent} busy={busy} onSelectChoice={handleChoiceClick} />

@@ -19,6 +19,7 @@ import {
   PregamePatioScene,
   PregameRestroomScene,
 } from './PregameZones';
+import { ClubEntranceScene, CombiScene } from './TransitZones';
 import { ZoneNpcs3D } from './ZoneNpcs3D';
 
 const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
@@ -27,6 +28,8 @@ const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
   kitchen: { bg: '#0f1e26', fog: '#132630' },
   pregame_restroom: { bg: '#131d27', fog: '#172330' },
   pregame_patio: { bg: '#0a1222', fog: '#101c33' },
+  combi: { bg: '#050814', fog: '#0b1228' },
+  club_entrance: { bg: '#070b18', fog: '#0d152b' },
   dance_floor: { bg: '#0a0414', fog: '#140826' },
   bar: { bg: '#12060d', fog: '#1c0a15' },
   club_restroom: { bg: '#0d101b', fog: '#141829' },
@@ -46,6 +49,10 @@ function ZoneWorld({ zone }: { zone: GameZone }) {
       return <PregameRestroomScene />;
     case 'pregame_patio':
       return <PregamePatioScene />;
+    case 'combi':
+      return <CombiScene />;
+    case 'club_entrance':
+      return <ClubEntranceScene />;
     case 'dance_floor':
       return <DanceFloorScene />;
     case 'bar':
@@ -88,6 +95,7 @@ interface SceneCanvasProps {
   zone: GameZone;
   alcohol: number;
   inBed: boolean;
+  inCombiSeat: boolean;
   frozen: boolean;
   zoneNpcs: ZoneNpcView[];
   interactables: ResolvedInteractable[];
@@ -95,6 +103,7 @@ interface SceneCanvasProps {
   heldDrink: HeldDrink | null;
   handAnimation: HandAnimation | null;
   onLeaveBed: () => void;
+  onLeaveCombiSeat: () => void;
   onFocusChange: (item: ResolvedInteractable | null) => void;
 }
 
@@ -102,6 +111,7 @@ export function SceneCanvas({
   zone,
   alcohol,
   inBed,
+  inCombiSeat,
   frozen,
   zoneNpcs,
   interactables,
@@ -109,10 +119,12 @@ export function SceneCanvas({
   heldDrink,
   handAnimation,
   onLeaveBed,
+  onLeaveCombiSeat,
   onFocusChange,
 }: SceneCanvasProps) {
   const atmosphere = ZONE_ATMOSPHERE[zone];
-  const fogFar = zone === 'dance_floor' ? 29 : 17;
+  const fogFar = zone === 'dance_floor' || zone === 'club_entrance' ? 29 : 19;
+  const activeNpcIds = new Set(zoneNpcs.map((n) => n.id));
 
   return (
     <WebGLErrorBoundary fallbackBg={atmosphere.bg}>
@@ -127,9 +139,12 @@ export function SceneCanvas({
           zone={zone}
           alcohol={alcohol}
           inBed={inBed}
+          inCombiSeat={inCombiSeat}
           frozen={frozen}
+          activeNpcIds={activeNpcIds}
           interactables={interactables}
           onLeaveBed={onLeaveBed}
+          onLeaveCombiSeat={onLeaveCombiSeat}
           onFocusChange={onFocusChange}
         />
         <FirstPersonHand heldDrink={heldDrink} animation={handAnimation} />

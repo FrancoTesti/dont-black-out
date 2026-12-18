@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { ActionOptions, DrinkPace } from '@/services/game.service';
 import type {
-  BusChoice,
   GameZone,
   NpcDialogueView,
   NpcTopic,
@@ -11,7 +10,7 @@ import type {
   RunView,
   SelectableNightPlan,
 } from '@/types/api';
-import { BusRideModal } from './BusRideModal';
+import { BouncerDoorModal } from './BusRideModal';
 import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
 import { NpcChatModal } from './NpcChatModal';
@@ -27,11 +26,14 @@ interface SceneViewProps {
   error: string | null;
   onAction: (code: string, options?: ActionOptions) => void;
   onMoveZone: (zone: GameZone) => void;
-  onGoToClub: (busChoice?: BusChoice) => void;
+  onBoardCombi: () => void;
+  onExitCombi: () => void;
+  onGoToClub: () => void;
   onChoosePlan: (plan: SelectableNightPlan) => void;
   onPickupId: () => void;
   onBuyTicket: () => void;
   onTalkToNpc: (npcId: string, topic: NpcTopic) => Promise<NpcDialogueView | null>;
+  onShareDrink: (npcId: string, drinkCode: string) => Promise<string | null>;
 }
 
 function getAlcoholVisualStyle(alcohol: number): CSSProperties {
@@ -61,20 +63,24 @@ export function SceneView({
   error,
   onAction,
   onMoveZone,
+  onBoardCombi,
+  onExitCombi,
   onGoToClub,
   onChoosePlan,
   onPickupId,
   onBuyTicket,
   onTalkToNpc,
+  onShareDrink,
 }: SceneViewProps) {
   const { locale, t } = useLanguage();
   const isEs = locale === 'es';
   const stageRef = useRef<HTMLDivElement>(null);
   const [inBed, setInBed] = useState(run.zone === 'bedroom' && run.turnCount === 0);
+  const [inCombiSeat, setInCombiSeat] = useState(run.zone === 'combi');
   const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const [busOpen, setBusOpen] = useState(false);
+  const [bouncerOpen, setBouncerOpen] = useState(false);
   const [activeNpcId, setActiveNpcId] = useState<string | null>(null);
   const [heldDrink, setHeldDrink] = useState<HeldDrink | null>(null);
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
@@ -85,7 +91,7 @@ export function SceneView({
     [activeNpcId, run.zoneNpcs],
   );
 
-  const anyModalOpen = mixerOpen || phoneOpen || busOpen || Boolean(activeNpc);
+  const anyModalOpen = mixerOpen || phoneOpen || bouncerOpen || Boolean(activeNpc);
   const focusedRef = useRef<ResolvedInteractable | null>(null);
   const busyRef = useRef(busy);
   const heldRef = useRef<HeldDrink | null>(null);
@@ -121,7 +127,11 @@ export function SceneView({
   const interactables = useMemo(
     () =>
       resolveZoneInteractables(run, {
-        goToClub: t.game.goToClub,
+        boardCombiLabel: isEs ? 'Subir a la Combi rumbo al Boliche' : 'Board the Party Van to the Club',
+        exitCombiLabel: isEs ? 'Bajarse de la Combi' : 'Step out of the Party Van',
+        enterClubBouncerLabel: isEs
+          ? 'Entrar al Boliche (Control de Patovicas)'
+          : 'Enter Club (Bouncer Check)',
         goToPrefix: t.game.hud.goToPrefix,
         talkToPrefix: isEs ? 'Hablar con' : 'Talk to',
         affinityLabel: isEs ? 'Agrado' : 'Affinity',
@@ -141,7 +151,6 @@ export function SceneView({
       isEs,
       run,
       t.game.free,
-      t.game.goToClub,
       t.game.hud.goToPrefix,
       t.game.hud.mixerLabel,
       t.game.hud.mixerSub,
@@ -149,7 +158,6 @@ export function SceneView({
     ],
   );
 
-  // Clean up pointer lock on unmount
   useEffect(() => {
     return () => {
       if (document.pointerLockElement === stageRef.current) {
@@ -158,15 +166,17 @@ export function SceneView({
     };
   }, []);
 
-  // Close NPC chat if moving zones
+  // Reset room-specific states when switching zones
   useEffect(() => {
     setActiveNpcId(null);
+    setBouncerOpen(false);
     if (run.zone !== 'bedroom') {
       setInBed(false);
     }
+    setInCombiSeat(run.zone === 'combi');
   }, [run.zone]);
 
-  // Release pointer lock whenever a modal or event opens so the cursor is free
+  // Release pointer lock whenever a modal or event opens
   useEffect(() => {
     if (run.pendingEvent || anyModalOpen) {
       if (document.pointerLockElement) {
@@ -187,10 +197,26 @@ export function SceneView({
       mixRatio,
       sipsLeft: totalSips,
       totalSips,
+      playerSips: 0,
       sipTimestamps: [],
     });
     setMixerOpen(false);
   }, []);
+
+  const commitFinishedDrink = useCallback(
+    (drink: HeldDrink, playerSips: number, timestamps: number[]) => {
+      setHeldDrink(null);
+      if (playerSips <= 0) return;
+      const pace = computeDrinkPace(timestamps);
+      const drinkFraction = Math.max(0.1, Math.min(1, playerSips / drink.totalSips));
+      onAction(drink.code, {
+        mixRatio: drink.mixRatio,
+        pace,
+        drinkFraction,
+      });
+    },
+    [onAction],
+  );
 
   const takeSip = useCallback(() => {
     const drink = heldRef.current;
@@ -201,22 +227,47 @@ export function SceneView({
 
     playHandAnim('sip');
     const nextTimestamps = [...drink.sipTimestamps, now];
+    const nextPlayerSips = drink.playerSips + 1;
     const nextSips = drink.sipsLeft - 1;
 
     if (nextSips <= 0) {
-      const pace = computeDrinkPace(nextTimestamps);
-      setHeldDrink(null);
-      onAction(drink.code, { mixRatio: drink.mixRatio, pace });
+      commitFinishedDrink(drink, nextPlayerSips, nextTimestamps);
     } else {
       setHeldDrink({
         ...drink,
         sipsLeft: nextSips,
+        playerSips: nextPlayerSips,
         sipTimestamps: nextTimestamps,
       });
     }
-  }, [anyModalOpen, onAction, playHandAnim, run.pendingEvent]);
+  }, [anyModalOpen, commitFinishedDrink, playHandAnim, run.pendingEvent]);
 
-  // Returns true if the interaction opened a modal (so pointer lock should NOT be requested)
+  const shareCupSipWithNpc = useCallback(
+    async (npcId: string): Promise<string | null> => {
+      const drink = heldRef.current;
+      if (!drink || busyRef.current || run.pendingEvent) return null;
+
+      playHandAnim('share');
+      const reply = await onShareDrink(npcId, drink.code);
+      if (!reply) return null;
+
+      const isBouncer = npcId === 'marcos' || npcId === 'rolo';
+      if (!isBouncer) {
+        const nextSips = drink.sipsLeft - 1;
+        if (nextSips <= 0) {
+          commitFinishedDrink(drink, drink.playerSips, drink.sipTimestamps);
+        } else {
+          setHeldDrink({
+            ...drink,
+            sipsLeft: nextSips,
+          });
+        }
+      }
+      return reply;
+    },
+    [commitFinishedDrink, onShareDrink, playHandAnim, run.pendingEvent],
+  );
+
   const triggerFocused = useCallback((): boolean => {
     const item = focusedRef.current;
     if (!item || item.disabled || busyRef.current || run.pendingEvent || anyModalOpen) {
@@ -269,8 +320,18 @@ export function SceneView({
       return false;
     }
 
+    if (item.kind === 'board-combi') {
+      onBoardCombi();
+      return false;
+    }
+
+    if (item.kind === 'exit-combi') {
+      onExitCombi();
+      return false;
+    }
+
     if (item.kind === 'club') {
-      setBusOpen(true);
+      setBouncerOpen(true);
       return true;
     }
 
@@ -280,6 +341,8 @@ export function SceneView({
     flashNotice,
     handleGrabDrink,
     onAction,
+    onBoardCombi,
+    onExitCombi,
     onMoveZone,
     onPickupId,
     playHandAnim,
@@ -287,12 +350,20 @@ export function SceneView({
     t.game.hud.finishDrinkFirst,
   ]);
 
-  // [P] toggles phone; [E] interacts; Left click on 3D canvas locks mouse & interacts/sips seamlessly
+  // [P] phone; [E] interact; [R] share cup with focused NPC; Left click sips/interacts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !busOpen && !activeNpc) {
+      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !bouncerOpen && !activeNpc) {
         e.preventDefault();
         setPhoneOpen((prev) => !prev);
+        return;
+      }
+      if (e.code === 'KeyR' && !run.pendingEvent && !anyModalOpen) {
+        const item = focusedRef.current;
+        if (heldRef.current && item?.kind === 'npc') {
+          e.preventDefault();
+          void shareCupSipWithNpc(item.targetCode);
+        }
         return;
       }
       if (e.code === 'KeyE' && !run.pendingEvent && !anyModalOpen) {
@@ -327,7 +398,16 @@ export function SceneView({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [activeNpc, anyModalOpen, busOpen, mixerOpen, run.pendingEvent, takeSip, triggerFocused]);
+  }, [
+    activeNpc,
+    anyModalOpen,
+    bouncerOpen,
+    mixerOpen,
+    run.pendingEvent,
+    shareCupSipWithNpc,
+    takeSip,
+    triggerFocused,
+  ]);
 
   const handleNpcTopicSelect = useCallback(
     async (npcId: string, topic: NpcTopic): Promise<NpcDialogueView | null> => {
@@ -346,7 +426,7 @@ export function SceneView({
 
   const sipPreviewBonus = heldDrink
     ? Math.round(
-        ((heldDrink.totalSips - heldDrink.sipsLeft) / heldDrink.totalSips) *
+        (heldDrink.playerSips / heldDrink.totalSips) *
           (heldDrink.code === 'water' || heldDrink.code === 'energy-drink' ? 0 : 12),
       )
     : 0;
@@ -362,6 +442,7 @@ export function SceneView({
           zone={run.zone}
           alcohol={effectiveAlcohol}
           inBed={inBed}
+          inCombiSeat={inCombiSeat}
           frozen={Boolean(run.pendingEvent) || anyModalOpen}
           zoneNpcs={run.zoneNpcs ?? []}
           interactables={interactables}
@@ -369,6 +450,7 @@ export function SceneView({
           heldDrink={heldDrink}
           handAnimation={handAnim}
           onLeaveBed={() => setInBed(false)}
+          onLeaveCombiSeat={() => setInCombiSeat(false)}
           onFocusChange={setFocused}
         />
       </div>
@@ -389,12 +471,14 @@ export function SceneView({
         focused={focused}
         heldDrink={heldDrink}
         inBed={inBed}
+        inCombiSeat={inCombiSeat}
         modalOpen={anyModalOpen}
         busy={busy}
         error={error}
         localNotice={localNotice}
         onOpenPhone={() => setPhoneOpen(true)}
         onLeaveBed={() => setInBed(false)}
+        onLeaveCombiSeat={() => setInCombiSeat(false)}
       />
 
       {phoneOpen && (
@@ -411,19 +495,26 @@ export function SceneView({
         <NpcChatModal
           npc={activeNpc}
           busy={busy}
+          heldDrinkName={heldDrink?.name ?? null}
+          onShareDrink={shareCupSipWithNpc}
           onSelectTopic={handleNpcTopicSelect}
           onClose={() => setActiveNpcId(null)}
         />
       )}
 
-      {busOpen && (
-        <BusRideModal
+      {bouncerOpen && (
+        <BouncerDoorModal
           run={run}
           busy={busy}
-          onComplete={(choice) => {
-            setBusOpen(false);
-            onGoToClub(choice);
+          onOpenPhone={() => {
+            setBouncerOpen(false);
+            setPhoneOpen(true);
           }}
+          onConfirmEntry={() => {
+            setBouncerOpen(false);
+            onGoToClub();
+          }}
+          onClose={() => setBouncerOpen(false)}
         />
       )}
 

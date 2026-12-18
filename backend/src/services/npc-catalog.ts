@@ -52,7 +52,7 @@ export const NPC_PROFILES: Record<string, NpcProfile> = {
   santi: {
     id: 'santi',
     name: 'Santi',
-    zones: ['living_room', 'dance_floor'],
+    zones: ['living_room', 'combi', 'dance_floor'],
     initialAffinity: 66,
     temperament: 'chill',
     bio: {
@@ -79,7 +79,7 @@ export const NPC_PROFILES: Record<string, NpcProfile> = {
   mica: {
     id: 'mica',
     name: 'Mica',
-    zones: ['living_room', 'dance_floor'],
+    zones: ['living_room', 'combi', 'dance_floor'],
     initialAffinity: 64,
     temperament: 'chill',
     bio: {
@@ -106,7 +106,7 @@ export const NPC_PROFILES: Record<string, NpcProfile> = {
   tomi: {
     id: 'tomi',
     name: 'Tomi',
-    zones: ['living_room', 'dance_floor'],
+    zones: ['living_room', 'combi', 'dance_floor'],
     initialAffinity: 62,
     temperament: 'normal',
     bio: {
@@ -538,6 +538,108 @@ export const NPC_PROFILES: Record<string, NpcProfile> = {
     },
     favoriteTopics: ['football', 'vibe'],
     dislikedTopics: [],
+  },
+  mati: {
+    id: 'mati',
+    name: 'Mati',
+    zones: ['combi'],
+    initialAffinity: 56,
+    temperament: 'chill',
+    bio: {
+      es: 'El DJ oficial de la combi · Puso el parlante Bluetooth al mango',
+      en: 'Official party-van DJ · Blasting the Bluetooth speaker',
+    },
+    greeting: {
+      es: '¡Subí el volumen que en diez cuadras llegamos al boliche! ¿Pasás ese vaso?',
+      en: 'Turn it up, ten blocks till the club! Passing that cup around?',
+    },
+    favoriteTopics: ['music', 'vibe'],
+    dislikedTopics: ['university'],
+  },
+  lucas: {
+    id: 'lucas',
+    name: 'Lucas',
+    zones: ['combi'],
+    initialAffinity: 52,
+    temperament: 'normal',
+    bio: {
+      es: 'Viajando en los asientos del fondo · Siempre comparte fernet',
+      en: 'Riding in the back seats · Always down to share a drink',
+    },
+    greeting: {
+      es: '¡Qué viaje se armó en esta combi! Acá atrás trajimos hielo y todo.',
+      en: 'What a ride in this van! We brought a whole cooler back here.',
+    },
+    favoriteTopics: ['football', 'school'],
+    dislikedTopics: [],
+  },
+  facu: {
+    id: 'facu',
+    name: 'Facu',
+    zones: ['club_entrance'],
+    initialAffinity: 52,
+    temperament: 'chill',
+    bio: {
+      es: 'Haciendo fila en las vallas · Ansioso por entrar a la pista',
+      en: 'Waiting in the entry queue · Hyped to hit the dance floor',
+    },
+    greeting: {
+      es: '¡Escuchá cómo retumba la música desde afuera! ¿Trajiste DNI y el QR?',
+      en: 'Hear that bass booming from outside? Got your ID and QR ready?',
+    },
+    favoriteTopics: ['music', 'football'],
+    dislikedTopics: ['school'],
+  },
+  bianca: {
+    id: 'bianca',
+    name: 'Bianca',
+    zones: ['club_entrance'],
+    initialAffinity: 54,
+    temperament: 'normal',
+    bio: {
+      es: 'Esperando a su grupo en la vereda del boliche',
+      en: 'Waiting for her squad outside on the club sidewalk',
+    },
+    greeting: {
+      es: '¡Hola! Ojo con los patovicas de la entrada que hoy piden DNI y QR sí o sí.',
+      en: 'Hey! Heads up, the bouncers at the door are strictly checking ID and QR tonight.',
+    },
+    favoriteTopics: ['university', 'vibe'],
+    dislikedTopics: ['football'],
+  },
+  marcos: {
+    id: 'marcos',
+    name: 'Patovica Marcos',
+    zones: ['club_entrance'],
+    initialAffinity: 45,
+    temperament: 'hothead',
+    bio: {
+      es: 'Jefe de seguridad en la puerta · Cero tolerancia al bardo',
+      en: 'Head bouncer at the door · Zero tolerance for trouble',
+    },
+    greeting: {
+      es: 'Buenas noches. Andá preparando DNI físico y código QR en mano para pasar.',
+      en: 'Good evening. Have your physical ID and QR pass ready before stepping to the door.',
+    },
+    favoriteTopics: ['football', 'vibe'],
+    dislikedTopics: ['school', 'music'],
+  },
+  rolo: {
+    id: 'rolo',
+    name: 'Patovica Rolo',
+    zones: ['club_entrance'],
+    initialAffinity: 44,
+    temperament: 'hothead',
+    bio: {
+      es: 'Control de ingreso · Vigila toda la fila de las vallas',
+      en: 'Door security · Watching the entire barrier queue',
+    },
+    greeting: {
+      es: 'Ordenaditos en la fila, sin empujar. Cuando estés listo pasá por el control.',
+      en: 'Keep the line orderly, no pushing. Step up to the door check when ready.',
+    },
+    favoriteTopics: ['football'],
+    dislikedTopics: ['university', 'school'],
   },
 };
 

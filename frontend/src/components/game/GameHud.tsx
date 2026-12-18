@@ -11,12 +11,14 @@ interface GameHudProps {
   focused: ResolvedInteractable | null;
   heldDrink: HeldDrink | null;
   inBed: boolean;
+  inCombiSeat: boolean;
   modalOpen: boolean;
   busy: boolean;
   error: string | null;
   localNotice: string | null;
   onOpenPhone: () => void;
   onLeaveBed: () => void;
+  onLeaveCombiSeat: () => void;
 }
 
 interface ObjectiveItem {
@@ -43,7 +45,45 @@ function getObjectives(
     list.push({ id: 'urgent-energy', text: hud.objUrgentEnergy, urgent: true });
   }
 
-  if (run.phase === 'pregame') {
+  if (run.zone === 'combi') {
+    list.push({
+      id: 'combi-stand',
+      text: isEs
+        ? '🚐 Parate [WASD], armá un trago en la heladerita y compartí vaso [R]'
+        : '🚐 Stand up [WASD], mix a drink at the cooler & share your cup [R]',
+      done: false,
+    });
+    list.push({
+      id: 'combi-ticket',
+      text: isEs
+        ? `🎟️ [P] Revisá tener la entrada QR ($${run.clubEntryFee})`
+        : `🎟️ [P] Make sure you have your QR ticket ($${run.clubEntryFee})`,
+      done: run.hasTicket,
+    });
+    list.push({
+      id: 'combi-exit',
+      text: isEs
+        ? '🚪 Bajate por la puerta delantera al llegar al boliche'
+        : '🚪 Step out the front door when ready for the club',
+      done: false,
+    });
+  } else if (run.zone === 'club_entrance') {
+    list.push({
+      id: 'entrance-walk',
+      text: isEs
+        ? '🚶 Caminá por las vallas hasta la puerta del boliche'
+        : '🚶 Walk through the barriers to the club entrance',
+      done: false,
+    });
+    list.push({
+      id: 'entrance-ticket',
+      text: isEs
+        ? '🪪 Mostrá DNI + Entrada QR a los patovicas Marcos y Rolo'
+        : '🪪 Show ID + QR ticket to bouncers Marcos & Rolo',
+      done: run.hasId && run.hasTicket,
+      urgent: !run.hasId || !run.hasTicket,
+    });
+  } else if (run.phase === 'pregame') {
     const planText =
       run.plan === 'pending'
         ? isEs
@@ -106,12 +146,14 @@ export function GameHud({
   focused,
   heldDrink,
   inBed,
+  inCombiSeat,
   modalOpen,
   busy,
   error,
   localNotice,
   onOpenPhone,
   onLeaveBed,
+  onLeaveCombiSeat,
 }: GameHudProps) {
   const { locale, t } = useLanguage();
   const isEs = locale === 'es';
@@ -228,6 +270,22 @@ export function GameHud({
         </div>
       )}
 
+      {/* Combi seat banner */}
+      {inCombiSeat && run.zone === 'combi' && activeWorld && (
+        <div className="fps-bed-banner">
+          <span>
+            {isEs
+              ? '🚐 Vas sentado en la combi rumbo al boliche · Podés pararte, armar trago y compartir vaso'
+              : '🚐 Riding in the party van · Stand up, pour a drink and share your cup'}
+          </span>
+          <div className="fps-bed-actions">
+            <button type="button" className="btn btn-primary" onClick={onLeaveCombiSeat}>
+              {isEs ? 'Pararse en el pasillo [WASD / Espacio]' : 'Stand up in the aisle [WASD / Space]'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Center crosshair & interact prompt (never hidden by pointer-lock state) */}
       {activeWorld && (
         <div className="fps-center">
@@ -241,6 +299,13 @@ export function GameHud({
                   <small>{t.game.hud.notEnoughCash}</small>
                 ) : (
                   focused.subtitle && <small>{focused.subtitle}</small>
+                )}
+                {focused.kind === 'npc' && heldDrink && (
+                  <small className="delta-up">
+                    {isEs
+                      ? `🥤 [R] Compartir vaso de ${heldDrink.name}`
+                      : `🥤 [R] Share cup of ${heldDrink.name}`}
+                  </small>
                 )}
               </div>
               {busy && <span className="fps-busy-dot">…</span>}
@@ -268,7 +333,10 @@ export function GameHud({
               <span key={i} className={`sip-pip ${i < heldDrink.sipsLeft ? 'is-full' : ''}`} />
             ))}
           </div>
-          <small>{t.game.hud.sipHint}</small>
+          <small>
+            {t.game.hud.sipHint}
+            {isEs ? ' · [R] mirando a alguien = compartir vaso' : ' · [R] looking at someone = share cup'}
+          </small>
         </div>
       )}
 

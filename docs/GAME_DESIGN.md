@@ -73,7 +73,7 @@ Inspirado en `Class` del _Gestor de Rol_. Fomenta la rejugabilidad:
 - **Cocina / Heladera:** servir tragos (barato/gratis), tomar agua, picar algo.
 - **Baño:** bajar vejiga rápido (sin fila).
 - **Patio:** tomar aire, bajar alcohol, recuperar algo de energía.
-- _Puerta siempre disponible:_ **Ir al Boliche** → cinemática en **bondi** con los pibes (charlar / tomar / descansar) y **control del patovica**: sin DNI o sin entrada QR, perdés (finales `no-id` / `no-ticket`).
+- _Puerta para salir:_ **Subir a la Combi (`combi`)** → escena 3D jugable en primera persona donde arrancás sentado, **te podés parar y caminar por el pasillo**, armar/agarrar tragos en la heladerita, tomar de a sorbos y **compartir tu vaso (`[R]`)** con los pibes (+16% agrado y menos alcohol acumulado para vos). Al llegar, te bajás a la **Entrada del Boliche (`club_entrance`)**, caminás por la vereda y las vallas y encarás a los **Patovicas Marcos y Rolo** en la puerta (control de **DNI + Entrada QR**; si los bardeás te echan directo).
 
 ### Fase 2: Boliche (hasta `06:00`)
 

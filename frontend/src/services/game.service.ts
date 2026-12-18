@@ -49,6 +49,35 @@ export function buyTicket(runId: number, locale: Locale, guestToken?: string) {
   });
 }
 
+export function boardCombi(runId: number, locale: Locale, guestToken?: string) {
+  return api<{ run: RunView }>(`/runs/${runId}/board-combi`, 'POST', undefined, {
+    locale,
+    guestToken,
+  });
+}
+
+export function exitCombi(runId: number, locale: Locale, guestToken?: string) {
+  return api<{ run: RunView }>(`/runs/${runId}/exit-combi`, 'POST', undefined, {
+    locale,
+    guestToken,
+  });
+}
+
+export function shareDrink(
+  runId: number,
+  npcId: string,
+  drinkCode: string,
+  locale: Locale,
+  guestToken?: string,
+) {
+  return api<{ run: RunView; reply: string; affinityAfter: number; becameFriends: boolean }>(
+    `/runs/${runId}/share-drink`,
+    'POST',
+    { npcId, drinkCode },
+    { locale, guestToken },
+  );
+}
+
 export function goToClub(
   runId: number,
   locale: Locale,
@@ -71,6 +100,7 @@ export type DrinkPace = 'slow' | 'normal' | 'fast';
 export interface ActionOptions {
   mixRatio?: number;
   pace?: DrinkPace;
+  drinkFraction?: number;
 }
 
 export function performAction(
@@ -87,6 +117,9 @@ export function performAction(
       consumableCode,
       ...(typeof options?.mixRatio === 'number' ? { mixRatio: options.mixRatio } : {}),
       ...(options?.pace ? { pace: options.pace } : {}),
+      ...(typeof options?.drinkFraction === 'number'
+        ? { drinkFraction: options.drinkFraction }
+        : {}),
     },
     { locale, guestToken },
   );

@@ -23,6 +23,8 @@ export const ZONE_LABELS: Record<GameZone, LocalizedText> = {
   kitchen: { es: 'Cocina / Heladera', en: 'Kitchen / Fridge' },
   pregame_restroom: { es: 'Baño', en: 'Restroom' },
   pregame_patio: { es: 'Patio', en: 'Patio' },
+  combi: { es: 'La Combi', en: 'Party Van' },
+  club_entrance: { es: 'Entrada del Boliche', en: 'Club Entrance' },
   dance_floor: { es: 'Pista de baile', en: 'Dance floor' },
   bar: { es: 'Barra', en: 'Bar' },
   club_restroom: { es: 'Baño del boliche', en: 'Club restroom' },

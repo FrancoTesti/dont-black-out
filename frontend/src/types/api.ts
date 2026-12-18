@@ -45,6 +45,8 @@ export type GameZone =
   | 'kitchen'
   | 'pregame_restroom'
   | 'pregame_patio'
+  | 'combi'
+  | 'club_entrance'
   | 'dance_floor'
   | 'bar'
   | 'club_restroom'

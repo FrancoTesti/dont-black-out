@@ -37,6 +37,15 @@ export const ZONE_BOUNDS: Record<GameZone, ZoneBounds> = {
   kitchen: { minX: -3.6, maxX: 3.6, minZ: -3.3, maxZ: 3.3, spawn: [0, 0, 2.3] },
   pregame_restroom: { minX: -2.6, maxX: 2.6, minZ: -2.6, maxZ: 2.6, spawn: [0, 0, 1.7] },
   pregame_patio: { minX: -4.1, maxX: 4.1, minZ: -3.6, maxZ: 3.6, spawn: [0, 0, 2.4] },
+  combi: { minX: -1.08, maxX: 1.08, minZ: -2.95, maxZ: 3.45, spawn: [0, 0, 1.35], spawnYaw: 0 },
+  club_entrance: {
+    minX: -7.8,
+    maxX: 7.8,
+    minZ: -5.9,
+    maxZ: 7.8,
+    spawn: [-3.6, 0, 5.2],
+    spawnYaw: -0.38,
+  },
   dance_floor: { minX: -10.2, maxX: 10.2, minZ: -10.2, maxZ: 10.2, spawn: [0, 0, 7.6] },
   bar: { minX: -4.1, maxX: 4.1, minZ: -3.2, maxZ: 3.4, spawn: [0, 0, 2.3] },
   club_restroom: { minX: -3.2, maxX: 3.0, minZ: -2.8, maxZ: 2.9, spawn: [0, 0, 1.9] },
@@ -90,6 +99,21 @@ const FURNITURE_OBSTACLES: Record<GameZone, Aabb[]> = {
     { minX: -3.75, maxX: -3.05, minZ: -3.15, maxZ: -2.45 },
     { minX: 2.95, maxX: 3.65, minZ: -3.25, maxZ: -2.55 },
   ],
+  combi: [
+    // Left passenger seats row
+    { minX: -1.45, maxX: -0.64, minZ: -2.2, maxZ: 3.3 },
+    // Right passenger seats + cooler table (open near front sliding door z = -2.65)
+    { minX: 0.64, maxX: 1.45, minZ: -2.0, maxZ: 3.3 },
+    // Driver dashboard in front
+    { minX: -1.45, maxX: 1.45, minZ: -4.3, maxZ: -3.05 },
+  ],
+  club_entrance: [
+    // Parked white Combi van on the street
+    { minX: -7.55, maxX: -4.65, minZ: 2.75, maxZ: 7.65 },
+    // Queue stanchion rails leading to bouncers
+    { minX: -2.05, maxX: -1.75, minZ: -5.3, maxZ: -1.2 },
+    { minX: 1.75, maxX: 2.05, minZ: -5.3, maxZ: -1.2 },
+  ],
   dance_floor: [
     // Main curved DJ / VIP stage in back
     { minX: -5.2, maxX: 5.2, minZ: -10.5, maxZ: -6.8 },
@@ -133,22 +157,30 @@ const NPC_HALF_EXTENT = 0.36;
 /**
  * Returns all solid furniture + NPC body collision boxes for a room.
  */
-export function getZoneObstacles(zone: GameZone, skipBed = false): Aabb[] {
+export function getZoneObstacles(
+  zone: GameZone,
+  activeNpcIds?: Set<string>,
+): Aabb[] {
   const base = FURNITURE_OBSTACLES[zone] ?? [];
-  const filteredBase = skipBed && zone === 'bedroom' ? base.slice(1) : base;
   const npcs = ZONE_NPC_PLACEMENTS[zone] ?? [];
-  const npcBoxes: Aabb[] = npcs.map((npc) => ({
+  const filteredNpcs =
+    activeNpcIds && activeNpcIds.size > 0
+      ? npcs.filter((npc) => activeNpcIds.has(npc.id))
+      : npcs;
+  const npcBoxes: Aabb[] = filteredNpcs.map((npc) => ({
     minX: npc.pos[0] - NPC_HALF_EXTENT,
     maxX: npc.pos[0] + NPC_HALF_EXTENT,
     minZ: npc.pos[2] - NPC_HALF_EXTENT,
     maxZ: npc.pos[2] + NPC_HALF_EXTENT,
   }));
-  return [...filteredBase, ...npcBoxes];
+  return [...base, ...npcBoxes];
 }
 
 export type InteractableKind =
   | 'action'
   | 'zone'
+  | 'board-combi'
+  | 'exit-combi'
   | 'club'
   | 'mixer'
   | 'pickup-id'
@@ -187,7 +219,7 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 1.1], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'lr-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [-4.32, 0, -1.7], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
     { id: 'lr-to-patio', kind: 'zone', targetCode: 'pregame_patio', position: [4.32, 0, 0.9], rotationY: -Math.PI / 2, visual: 'door', color: '#52b788', reach: 3.0 },
-    { id: 'lr-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.2 },
+    { id: 'lr-to-combi', kind: 'board-combi', targetCode: 'combi', position: [0, 0, 3.82], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.2 },
   ],
   kitchen: [
     { id: 'k-mixer', kind: 'mixer', targetCode: 'mixer', position: [-0.6, 1.06, -2.85], visual: 'mixer', color: '#ffd166', reach: 2.8 },
@@ -206,7 +238,49 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'pp-air', kind: 'action', targetCode: 'fresh-air', position: [-2.2, 0.9, -2.5], visual: 'air', color: '#6fffe9', reach: 3.0 },
     { id: 'pp-to-living', kind: 'zone', targetCode: 'living_room', position: [-4.42, 0, 0.6], rotationY: Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'pp-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [4.42, 0, 0.6], rotationY: -Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
-    { id: 'pp-to-club', kind: 'club', targetCode: 'club', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.1 },
+    { id: 'pp-to-combi', kind: 'board-combi', targetCode: 'combi', position: [0, 0, 3.92], rotationY: Math.PI, visual: 'club-door', color: '#ff006e', reach: 3.1 },
+  ],
+  combi: [
+    {
+      id: 'combi-mixer',
+      kind: 'mixer',
+      targetCode: 'mixer',
+      position: [0.86, 0.88, 1.15],
+      visual: 'mixer',
+      color: '#ffd166',
+      reach: 2.8,
+    },
+    {
+      id: 'combi-water',
+      kind: 'action',
+      targetCode: 'water',
+      position: [0.88, 0.88, 1.75],
+      visual: 'water',
+      color: '#38e8ff',
+      reach: 2.8,
+    },
+    {
+      id: 'combi-exit',
+      kind: 'exit-combi',
+      targetCode: 'club_entrance',
+      position: [1.34, 0, -2.55],
+      rotationY: -Math.PI / 2,
+      visual: 'club-door',
+      color: '#38e8ff',
+      reach: 3.0,
+    },
+  ],
+  club_entrance: [
+    {
+      id: 'ce-enter-club',
+      kind: 'club',
+      targetCode: 'club',
+      position: [0, 0, -6.15],
+      rotationY: 0,
+      visual: 'club-door',
+      color: '#ff006e',
+      reach: 3.4,
+    },
   ],
   dance_floor: [
     { id: 'df-dance', kind: 'action', targetCode: 'dance', position: [0, 0.05, -2.2], visual: 'dance', color: '#38e8ff', reach: 3.6 },
@@ -253,7 +327,9 @@ export interface ResolvedInteractable extends SpotTemplate {
 export function resolveZoneInteractables(
   run: RunView,
   labels: {
-    goToClub: string;
+    boardCombiLabel: string;
+    exitCombiLabel: string;
+    enterClubBouncerLabel: string;
     goToPrefix: string;
     talkToPrefix: string;
     affinityLabel: string;
@@ -307,12 +383,27 @@ export function resolveZoneInteractables(
         label: `${labels.goToPrefix} ${zone.label}`,
         disabled: false,
       });
+    } else if (spot.kind === 'board-combi') {
+      if (run.phase !== 'pregame') continue;
+      resolved.push({
+        ...spot,
+        label: labels.boardCombiLabel,
+        subtitle: run.hasId && run.hasTicket ? '🚐 DNI ✓ · QR ✓' : '⚠️ Acordate de llevar DNI + QR',
+        disabled: false,
+      });
+    } else if (spot.kind === 'exit-combi') {
+      resolved.push({
+        ...spot,
+        label: labels.exitCombiLabel,
+        subtitle: '🏙️ Cuadra del boliche',
+        disabled: false,
+      });
     } else if (spot.kind === 'club') {
       if (run.phase !== 'pregame') continue;
       resolved.push({
         ...spot,
-        label: labels.goToClub,
-        subtitle: run.hasId && run.hasTicket ? '🚌' : '⚠️ DNI + QR',
+        label: labels.enterClubBouncerLabel,
+        subtitle: run.hasId && run.hasTicket ? '🪪 DNI ✓ · 🎟️ QR ✓' : '⚠️ Control de DNI + QR',
         disabled: false,
       });
     }
@@ -352,16 +443,16 @@ export function resolveZoneInteractables(
       }
     } else {
       resolved.push({
-        id: 'br-to-club-direct',
-        kind: 'club',
-        targetCode: 'club',
+        id: 'br-to-combi-direct',
+        kind: 'board-combi',
+        targetCode: 'combi',
         position: [0, 0, 3.22],
         rotationY: Math.PI,
         visual: 'club-door',
         color: '#ff006e',
         reach: 3.2,
-        label: labels.goToClub,
-        subtitle: run.hasId && run.hasTicket ? '🚌' : '⚠️ DNI + QR',
+        label: labels.boardCombiLabel,
+        subtitle: run.hasId && run.hasTicket ? '🚐 DNI ✓ · QR ✓' : '⚠️ Acordate de llevar DNI + QR',
         disabled: false,
       });
     }
@@ -371,6 +462,9 @@ export function resolveZoneInteractables(
   const npcPlacements = ZONE_NPC_PLACEMENTS[run.zone] ?? [];
   const npcMap = new Map((run.zoneNpcs ?? []).map((n) => [n.id, n]));
   for (const placement of npcPlacements) {
+    if (run.zoneNpcs && run.zoneNpcs.length > 0 && !npcMap.has(placement.id)) {
+      continue;
+    }
     const npcState = npcMap.get(placement.id) ?? {
       id: placement.id,
       name: placement.name,

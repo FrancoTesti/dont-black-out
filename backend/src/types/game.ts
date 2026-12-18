@@ -20,6 +20,8 @@ export type GameZone =
   | 'kitchen'
   | 'pregame_restroom'
   | 'pregame_patio'
+  | 'combi'
+  | 'club_entrance'
   | 'dance_floor'
   | 'bar'
   | 'club_restroom'
@@ -30,7 +32,8 @@ export type RunStatus = 'active' | 'won' | 'lost';
 
 export type EndingCategory = 'victory' | 'defeat';
 
-export type ActionType = 'move' | 'consumable' | 'event_choice' | 'transition' | 'npc_talk';
+export type ActionType =
+  'move' | 'consumable' | 'event_choice' | 'transition' | 'npc_talk' | 'share_drink';
 
 export interface EventChoice {
   code: string;

@@ -293,14 +293,23 @@ export class GameService {
     const pending = run.pendingEvent;
     const relations = run.npcRelations ?? {};
     const allowsHousePregame = run.plan === 'pregame_friends' || run.plan === 'friends';
+    const isSoloPlan = run.plan === 'direct_solo' || run.plan === 'solo';
+    const isTransitZone = run.zone === 'combi' || run.zone === 'club_entrance';
     const phaseZones: GameZone[] =
       run.phase === 'pregame'
-        ? allowsHousePregame
-          ? ZONES_BY_PHASE.pregame
-          : ['bedroom']
+        ? isTransitZone
+          ? [run.zone]
+          : allowsHousePregame
+            ? ZONES_BY_PHASE.pregame
+            : ['bedroom']
         : ZONES_BY_PHASE.club;
+    const squadIds = new Set(['santi', 'mica', 'tomi']);
     const zoneNpcs = Object.values(NPC_PROFILES)
-      .filter((npc) => npc.zones.includes(run.zone))
+      .filter(
+        (npc) =>
+          npc.zones.includes(run.zone) &&
+          !(run.zone === 'combi' && isSoloPlan && squadIds.has(npc.id)),
+      )
       .map((npc) => {
         const rel = relations[npc.id];
         return {
@@ -481,6 +490,14 @@ export class GameService {
       this.assertActiveAndNoPendingEvent(run);
       await tx.populate(run, ['archetype']);
 
+      if (run.zone === 'combi' || run.zone === 'club_entrance') {
+        throw new HttpError(
+          400,
+          locale === 'es'
+            ? 'Ya saliste de tu casa rumbo al boliche'
+            : 'You already left home for the club',
+        );
+      }
       if (!isZoneInPhase(zone, run.phase)) {
         throw new HttpError(400, 'Zone is not accessible in the current phase');
       }
@@ -652,6 +669,219 @@ export class GameService {
     });
   }
 
+  async boardCombi(runId: number, caller: CallerContext, locale: Locale): Promise<RunView> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      await tx.populate(run, ['archetype']);
+
+      if (run.phase !== 'pregame' || run.zone === 'combi' || run.zone === 'club_entrance') {
+        throw new HttpError(409, 'You already boarded the party van');
+      }
+      if (run.plan === 'pending') {
+        throw new HttpError(
+          400,
+          locale === 'es'
+            ? 'Primero organizá el plan en tu celular [P]'
+            : 'Organize your night plan on your phone [P] first',
+        );
+      }
+
+      const isDirect =
+        run.plan === 'direct_friends' || run.plan === 'direct_solo' || run.plan === 'solo';
+      const minutes = isDirect ? Math.max(15, 65 - run.minuteOfNight) : 15;
+
+      run.zone = 'combi';
+      const nextStats = applyDeltas(
+        this.readStats(run),
+        {
+          minutes,
+          cashDelta: 0,
+          alcoholDelta: -2,
+          hypeDelta: 6,
+          bladderDelta: 3,
+          energyDelta: -2,
+        },
+        this.getModifiers(run.archetype),
+      );
+      this.writeStats(run, nextStats);
+      this.logTurn(tx, run, 'transition', 'board-combi');
+      await this.applyEndingIfNeeded(tx, run);
+      await tx.flush();
+
+      const msg =
+        locale === 'es'
+          ? '¡Subiste a la combi rumbo al boliche! Podés levantarte del asiento, tomar y compartir vaso.'
+          : 'Boarded the party van! Stand up from your seat, grab a drink and share your cup.';
+      return this.serializeRun(tx, run, locale, msg);
+    });
+  }
+
+  async exitCombi(runId: number, caller: CallerContext, locale: Locale): Promise<RunView> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      await tx.populate(run, ['archetype']);
+
+      if (run.zone !== 'combi') {
+        throw new HttpError(400, 'You are not inside the party van');
+      }
+
+      run.zone = 'club_entrance';
+      const nextStats = applyDeltas(
+        this.readStats(run),
+        {
+          minutes: 10,
+          cashDelta: 0,
+          alcoholDelta: -2,
+          hypeDelta: 5,
+          bladderDelta: 2,
+          energyDelta: -2,
+        },
+        this.getModifiers(run.archetype),
+      );
+      this.writeStats(run, nextStats);
+      this.logTurn(tx, run, 'transition', 'exit-combi');
+      await this.applyEndingIfNeeded(tx, run);
+      await tx.flush();
+
+      const msg =
+        locale === 'es'
+          ? 'Te bajaste en la cuadra del boliche. Caminá hasta la entrada donde están los patovicas.'
+          : 'Stepped out on the club block. Walk up to the bouncers at the entrance.';
+      return this.serializeRun(tx, run, locale, msg);
+    });
+  }
+
+  async shareDrink(
+    runId: number,
+    npcId: string,
+    drinkCode: string,
+    caller: CallerContext,
+    locale: Locale,
+  ): Promise<{ run: RunView; reply: string; affinityAfter: number; becameFriends: boolean }> {
+    return this.getEm().transactional(async (tx) => {
+      const run = await tx.findOne(
+        NightRun,
+        { id: runId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (!run) throw new HttpError(404, 'Run not found');
+      this.assertOwnership(run, caller);
+      this.assertActiveAndNoPendingEvent(run);
+      await tx.populate(run, ['archetype']);
+
+      const profile = getNpcProfile(npcId);
+      if (!profile || !profile.zones.includes(run.zone)) {
+        throw new HttpError(404, 'That person is not nearby');
+      }
+
+      if (npcId === 'marcos' || npcId === 'rolo') {
+        const bouncerMsg =
+          locale === 'es'
+            ? `${profile.name}: "Estoy trabajando flaco, no se entra con vaso a la fila."`
+            : `${profile.name}: "I am on duty pal, no open cups in the entry line."`;
+        const view = await this.serializeRun(tx, run, locale, bouncerMsg);
+        return {
+          run: view,
+          reply: bouncerMsg,
+          affinityAfter: profile.initialAffinity,
+          becameFriends: false,
+        };
+      }
+
+      const relations = { ...(run.npcRelations ?? {}) };
+      const current: NpcRelationState = relations[npcId] ?? {
+        affinity: profile.initialAffinity,
+        befriended: false,
+        hostile: false,
+        talkedTopics: [],
+      };
+
+      if (current.hostile) {
+        const hostileMsg =
+          locale === 'es'
+            ? `${profile.name} te rechazó el vaso porque está todo mal con vos.`
+            : `${profile.name} refused your cup after your earlier disrespect.`;
+        const view = await this.serializeRun(tx, run, locale, hostileMsg);
+        return {
+          run: view,
+          reply: hostileMsg,
+          affinityAfter: current.affinity,
+          becameFriends: false,
+        };
+      }
+
+      const isSoft = drinkCode === 'water' || drinkCode === 'energy-drink';
+      const boost = isSoft ? 11 : 16;
+      const affinityAfter = Math.max(0, Math.min(100, current.affinity + boost));
+      let becameFriends = false;
+      let friendsDelta = 0;
+      let hypeDelta = 7;
+
+      const nextRel: NpcRelationState = {
+        ...current,
+        affinity: affinityAfter,
+      };
+
+      if (!nextRel.befriended && affinityAfter >= 80) {
+        nextRel.befriended = true;
+        becameFriends = true;
+        friendsDelta = 1;
+        hypeDelta += 10;
+      }
+
+      relations[npcId] = nextRel;
+      run.npcRelations = relations;
+
+      const nextStats = applyDeltas(
+        this.readStats(run),
+        {
+          minutes: 4,
+          cashDelta: 0,
+          alcoholDelta: 0,
+          hypeDelta,
+          bladderDelta: 0,
+          energyDelta: -1,
+          friendsDelta,
+        },
+        this.getModifiers(run.archetype),
+      );
+      this.writeStats(run, nextStats);
+      this.logTurn(tx, run, 'share_drink', `${npcId}:${drinkCode}`);
+      await this.applyEndingIfNeeded(tx, run);
+      await tx.flush();
+
+      const reply = becameFriends
+        ? locale === 'es'
+          ? `¡Compartiste tu vaso con ${profile.name} y pegaron alta onda! (+16% agrado, +1 Amigo)`
+          : `Shared your cup with ${profile.name} and bonded instantly! (+16% affinity, +1 Friend)`
+        : locale === 'es'
+          ? `Compartiste el vaso con ${profile.name}: "¡Gracias genio, está buenísimo!" (+${boost}% agrado)`
+          : `Shared your cup with ${profile.name}: "Cheers legend, tastes great!" (+${boost}% affinity)`;
+
+      const view = await this.serializeRun(tx, run, locale, reply, becameFriends);
+      return {
+        run: view,
+        reply,
+        affinityAfter,
+        becameFriends,
+      };
+    });
+  }
+
   async goToClub(
     runId: number,
     caller: CallerContext,
@@ -681,11 +911,14 @@ export class GameService {
         );
       }
 
+      const isAtDoor = run.zone === 'club_entrance';
       const isDirect =
         run.plan === 'direct_friends' || run.plan === 'direct_solo' || run.plan === 'solo';
-      const travelMinutes = isDirect
-        ? Math.max(TRANSITION_MINUTES, 80 - run.minuteOfNight)
-        : TRANSITION_MINUTES;
+      const travelMinutes = isAtDoor
+        ? 5
+        : isDirect
+          ? Math.max(TRANSITION_MINUTES, 80 - run.minuteOfNight)
+          : TRANSITION_MINUTES;
 
       // Bus ride deltas
       let alcoholDelta = 0;
@@ -754,6 +987,7 @@ export class GameService {
     locale: Locale,
     mixRatio?: number,
     pace: 'slow' | 'normal' | 'fast' = 'normal',
+    drinkFraction = 1,
   ): Promise<RunView> {
     return this.getEm().transactional(async (tx) => {
       const run = await tx.findOne(
@@ -835,6 +1069,16 @@ export class GameService {
         } else if (pace === 'slow') {
           message += locale === 'es' ? ' · Despacio, bien controlado' : ' · Slow & steady';
         }
+      }
+
+      if (item.isDrink && drinkFraction < 0.99) {
+        const clampedFrac = Math.max(0.1, Math.min(1, drinkFraction));
+        alcoholDelta = Math.round(alcoholDelta * clampedFrac);
+        bladderDelta = Math.max(2, Math.round(bladderDelta * clampedFrac));
+        message +=
+          locale === 'es'
+            ? ' · Compartiste el vaso (menos alcohol para vos)'
+            : ' · Shared your cup (less alcohol for you)';
       }
 
       const friendRollChance = Math.min(
@@ -975,7 +1219,14 @@ export class GameService {
         nextRel.hostile = true;
         minutes = 14;
 
-        if (run.friends >= 2) {
+        if (npcId === 'marcos' || npcId === 'rolo') {
+          fightOutcome = 'kicked_out';
+          forcedEndingCode = 'kicked-out';
+          replyText =
+            locale === 'es'
+              ? '¿Me venís a faltar el respeto en la puerta? Olvidate, hoy acá no entrás. ¡Afuera!'
+              : 'Disrespecting door security? Forget it, you are not getting in tonight. Step out!';
+        } else if (run.friends >= 2) {
           fightOutcome = 'friends_saved';
           hypeDelta -= 10;
           energyDelta -= 8;

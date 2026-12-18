@@ -26,7 +26,16 @@ export function EventModal({ event, busy, onSelectChoice }: EventModalProps) {
               type="button"
               className="choice-btn"
               disabled={!choice.allowed || busy}
-              onClick={() => onSelectChoice(choice.code)}
+              onClick={() => {
+                try {
+                  const stage = document.querySelector<HTMLElement>('.fps-stage');
+                  const res = stage?.requestPointerLock?.() as unknown as Promise<void> | undefined;
+                  if (res && typeof res.catch === 'function') res.catch(() => {});
+                } catch {
+                  // Ignore pointer lock cooldown errors
+                }
+                onSelectChoice(choice.code);
+              }}
             >
               <span>{choice.label}</span>
               {!choice.allowed && choice.lockReason && (

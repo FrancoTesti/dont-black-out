@@ -1,9 +1,10 @@
+import { DrinkBottleProp, DrinkCluster } from './DrinkProps';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameZone } from '@/types/api';
 import type { ResolvedInteractable } from './interactables';
-import { ToonBox, ToonCylinder } from './ToonPrimitives';
+import { ToonBox } from './ToonPrimitives';
 import { getNpcLiveTransform, ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
 function BeaconMarker({
@@ -173,30 +174,14 @@ function InteractableItem({
 
       {item.visual === 'mixer' && (
         <>
-          {/* Fernet dark green/black bottle */}
-          <ToonCylinder args={[0.04, 0.065, 0.42, 10]} position={[-0.22, 0.21, -0.04]} color="#162e1e" />
-          {/* Coca-Cola bottle with red label */}
-          <ToonCylinder args={[0.045, 0.075, 0.44, 10]} position={[-0.04, 0.22, 0.05]} color="#1e0d07" />
-          <ToonCylinder args={[0.077, 0.077, 0.12, 10]} position={[-0.04, 0.18, 0.05]} color="#e63946" emissive="#e63946" emissiveIntensity={0.4} outline={false} />
-          {/* Vodka bottle */}
-          <ToonCylinder args={[0.04, 0.06, 0.39, 10]} position={[0.14, 0.195, -0.03]} color="#d9f2ff" emissive="#38e8ff" emissiveIntensity={0.25} />
-          {/* Wine bottle */}
-          <ToonCylinder args={[0.035, 0.06, 0.4, 10]} position={[0.29, 0.2, 0.06]} color="#5c0a1e" />
-          {/* Cup */}
-          <ToonCylinder args={[0.06, 0.045, 0.18, 10]} position={[0.06, 0.09, 0.2]} color="#f8fafc" />
+          <DrinkCluster position={[-0.14, 0, 0]} />
           <BeaconMarker y={0.86} color={item.color} focused={focused} />
         </>
       )}
 
       {item.visual === 'water' && (
         <>
-          <ToonCylinder
-            args={[0.1, 0.08, 0.34, 10]}
-            position={[0, 0.17, 0]}
-            color="#38e8ff"
-            emissive="#38e8ff"
-            emissiveIntensity={glow}
-          />
+          <DrinkBottleProp kind="water" scale={1.5} />
           <BeaconMarker y={0.72} color={item.color} focused={focused} />
         </>
       )}

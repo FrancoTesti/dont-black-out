@@ -4,8 +4,10 @@ type AudioWindow = Window &
   };
 
 let context: AudioContext | null = null;
+let noiseBuffer: AudioBuffer | null = null;
 let musicTimer: number | null = null;
 let musicStep = 0;
+let stepFlip = false;
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -48,9 +50,116 @@ function tone(
   oscillator.stop(now + duration + 0.02);
 }
 
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
+    return noiseBuffer;
+  }
+  const length = Math.floor(ctx.sampleRate * 0.5);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  noiseBuffer = buffer;
+  return buffer;
+}
+
+function noiseBurst(
+  duration: number,
+  volume: number,
+  filterType: BiquadFilterType,
+  frequency: number,
+  q = 1,
+) {
+  const ctx = getContext();
+  if (!ctx) return;
+  const source = ctx.createBufferSource();
+  source.buffer = getNoiseBuffer(ctx);
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(frequency, ctx.currentTime);
+  filter.Q.setValueAtTime(q, ctx.currentTime);
+
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(now);
+  source.stop(now + duration + 0.02);
+}
+
 export function playPickupSound() {
+  noiseBurst(0.055, 0.025, 'highpass', 1400, 1.2);
   tone(520, 0.09, 0.035, 'triangle', 760);
   window.setTimeout(() => tone(760, 0.08, 0.028, 'triangle'), 80);
+}
+
+export function playFootstepSound(zone = 'bedroom') {
+  stepFlip = !stepFlip;
+  const isWood = zone === 'bedroom' || zone === 'living_room';
+  tone(
+    isWood ? (stepFlip ? 92 : 84) : stepFlip ? 118 : 108,
+    0.075,
+    0.026,
+    'sine',
+    isWood ? 46 : 58,
+  );
+  noiseBurst(
+    0.05,
+    0.018,
+    isWood ? 'lowpass' : 'bandpass',
+    isWood ? 460 : 880,
+    1.1,
+  );
+}
+
+export function playGetUpSound() {
+  noiseBurst(0.18, 0.028, 'bandpass', 520, 1.0);
+  tone(135, 0.13, 0.022, 'triangle', 90);
+  window.setTimeout(() => {
+    tone(88, 0.09, 0.03, 'sine', 48);
+    noiseBurst(0.055, 0.02, 'lowpass', 420);
+  }, 110);
+}
+
+export function playDoorSound(locked = false) {
+  if (locked) {
+    tone(310, 0.045, 0.024, 'square', 210);
+    window.setTimeout(() => tone(270, 0.05, 0.022, 'square', 180), 70);
+    return;
+  }
+  noiseBurst(0.05, 0.025, 'bandpass', 1100, 1.6);
+  tone(128, 0.14, 0.032, 'sine', 62);
+}
+
+
+export function playPhoneToggleSound(opening: boolean) {
+  tone(opening ? 540 : 460, 0.055, 0.02, 'sine', opening ? 740 : 320);
+}
+
+export function playPhoneActionSound() {
+  tone(620, 0.055, 0.022, 'sine', 880);
+}
+
+export function playRestroomSound() {
+  noiseBurst(0.26, 0.028, 'bandpass', 680, 0.9);
+  tone(240, 0.18, 0.02, 'sine', 120);
+}
+
+export function playFreshAirSound() {
+  noiseBurst(0.28, 0.018, 'bandpass', 380, 0.7);
+  tone(392, 0.16, 0.016, 'sine', 523.25);
+}
+
+export function playDanceSound() {
+  tone(196, 0.1, 0.025, 'triangle', 392);
+  window.setTimeout(() => tone(392, 0.09, 0.02, 'triangle', 523.25), 95);
 }
 
 export function playDrinkSound() {

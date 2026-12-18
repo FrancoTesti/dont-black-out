@@ -27,7 +27,7 @@ export const DRINK_SPECS: Record<string, DrinkVisualSpec> = {
   },
   beer: {
     code: 'beer',
-    shape: 'pint',
+    shape: 'can',
     liquidColor: '#f5a623',
     foamColor: '#fff8e7',
     mixable: false,

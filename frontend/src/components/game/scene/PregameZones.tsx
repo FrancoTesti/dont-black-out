@@ -1,3 +1,4 @@
+import { DrinkBottleProp, DrinkCluster, RedJugProp } from './DrinkProps';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,9 +15,9 @@ import {
 export function BedroomScene() {
   return (
     <group>
-      <ambientLight intensity={0.48} color="#9d8ec7" />
-      <pointLight position={[-1.4, 1.5, -2.0]} intensity={9} distance={7} color="#ffd166" />
-      <pointLight position={[2.2, 1.8, -1.8]} intensity={7} distance={7} color="#38e8ff" />
+      <ambientLight intensity={0.42} color="#9d8ec7" />
+      <pointLight position={[-0.45, 1.15, -2.55]} intensity={5.2} distance={4.8} color="#ffd166" />
+      <pointLight position={[1.95, 1.24, -1.8]} intensity={1.1} distance={1.55} color="#38e8ff" />
 
       <RoomShell
         width={7.4}
@@ -134,11 +135,8 @@ export function LivingRoomScene() {
         <ToonBox args={[0.1, 0.44, 0.1]} position={[0.82, 0.22, 0.36]} color="#3d2511" />
         {/* Pizza box */}
         <ToonBox args={[0.58, 0.08, 0.58]} position={[-0.38, 0.55, 0.02]} rotation={[0, 0.18, 0]} color="#f4a261" />
-        {/* Cups & bottle */}
-        <ToonCylinder args={[0.06, 0.045, 0.16, 8]} position={[0.25, 0.59, 0.18]} color="#ff3e7f" />
-        <ToonCylinder args={[0.06, 0.045, 0.16, 8]} position={[0.45, 0.59, -0.12]} color="#38e8ff" />
-        <ToonCylinder args={[0.055, 0.065, 0.34, 8]} position={[0.64, 0.68, 0.1]} color="#2b9348" />
-        <ToonCylinder args={[0.055, 0.065, 0.32, 8]} position={[0.12, 0.67, -0.22]} color="#3a1f0d" />
+        {/* Drinks */}
+        <DrinkCluster position={[0.05, 0.5, 0.1]} scale={0.8} rotation={[0, 0.3, 0]} />
       </group>
 
       {/* TV & speakers on right-back wall */}
@@ -214,11 +212,11 @@ export function KitchenScene() {
         <ToonBox args={[0.07, 0.06, 0.24]} position={[0, 1.38, -0.2]} color="#b9cdd6" />
         {/* Bottles, snacks & ice bucket */}
         <ToonCylinder args={[0.14, 0.11, 0.24, 10]} position={[-1.4, 1.16, 0.06]} color="#38e8ff" emissive="#38e8ff" emissiveIntensity={0.3} />
-        <ToonCylinder args={[0.06, 0.07, 0.36, 8]} position={[-1.02, 1.22, -0.05]} color="#2b9348" />
-        <ToonCylinder args={[0.06, 0.07, 0.34, 8]} position={[-0.78, 1.21, 0.1]} color="#d62828" />
+        <DrinkBottleProp kind="fernet" position={[-1.02, 1.1, -0.05]} />
+        <DrinkBottleProp kind="beer-can" position={[-0.78, 1.1, 0.1]} />
         <ToonCylinder args={[0.16, 0.1, 0.14, 10]} position={[1.15, 1.11, 0.08]} color="#ffd166" />
-        <ToonCylinder args={[0.06, 0.05, 0.18, 8]} position={[1.55, 1.13, -0.04]} color="#ff3e7f" />
-        <ToonCylinder args={[0.06, 0.05, 0.18, 8]} position={[1.76, 1.13, 0.12]} color="#38e8ff" />
+        <DrinkBottleProp kind="vodka" position={[1.55, 1.1, -0.04]} />
+        <RedJugProp position={[1.76, 1.1, 0.12]} liquid="#f2e8a7" />
       </group>
 
       {/* Upper cabinets */}
@@ -229,7 +227,7 @@ export function KitchenScene() {
       <group position={[0.1, 0, -0.8]}>
         <ToonBox args={[2.1, 0.9, 0.95]} position={[0, 0.45, 0]} color="#325b6b" />
         <ToonBox args={[2.22, 0.08, 1.06]} position={[0, 0.94, 0]} color="#b07d62" />
-        <ToonCylinder args={[0.07, 0.08, 0.3, 8]} position={[-0.35, 1.13, 0]} color="#38e8ff" />
+        <DrinkBottleProp kind="white-wine" position={[-0.35, 0.98, 0]} />
         <ToonCylinder args={[0.06, 0.045, 0.16, 8]} position={[0.05, 1.06, 0.14]} color="#ff3e7f" />
         <ToonCylinder args={[0.06, 0.045, 0.16, 8]} position={[0.28, 1.06, -0.1]} color="#35e08a" />
       </group>

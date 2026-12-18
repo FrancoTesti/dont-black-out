@@ -17,9 +17,15 @@ import { GameHud } from './GameHud';
 import { NpcChatModal } from './NpcChatModal';
 import { PhoneModal } from './PhoneModal';
 import {
+  playDanceSound,
+  playDoorSound,
   playDrinkSound,
   playFoodSound,
+  playFreshAirSound,
+  playGetUpSound,
+  playPhoneToggleSound,
   playPickupSound,
+  playRestroomSound,
   playShareDrinkSound,
   playSipSound,
   playTalkSound,
@@ -29,7 +35,13 @@ import {
 } from '@/audio/gameAudio';
 import { DRINK_SPECS, isDrinkCode } from './scene/drinkStyles';
 import type { HandAnimation, HandAnimType, HeldDrink } from './scene/FirstPersonHand';
-import { resolveZoneInteractables, type ResolvedInteractable } from './scene/interactables';
+import {
+  HOLD_INTERACT_MS,
+  isConsumeInteractable,
+  isHoldInteractable,
+  resolveZoneInteractables,
+  type ResolvedInteractable,
+} from './scene/interactables';
 import { SceneCanvas } from './scene/SceneCanvas';
 
 interface SceneViewProps {
@@ -93,6 +105,8 @@ export function SceneView({
   const stageRef = useRef<HTMLDivElement>(null);
   const [inBed, setInBed] = useState(run.zone === 'bedroom' && run.turnCount === 0);
   const [inCombiSeat, setInCombiSeat] = useState(run.zone === 'combi');
+  const [isPointerLocked, setIsPointerLocked] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
   const [focused, setFocused] = useState<ResolvedInteractable | null>(null);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -111,13 +125,18 @@ export function SceneView({
   const focusedRef = useRef<ResolvedInteractable | null>(null);
   const busyRef = useRef(busy);
   const heldRef = useRef<HeldDrink | null>(null);
+  const inBedRef = useRef(inBed);
+  const inCombiSeatRef = useRef(inCombiSeat);
   const lastSipAtRef = useRef(0);
   const animTimerRef = useRef<number | undefined>(undefined);
   const noticeTimerRef = useRef<number | undefined>(undefined);
+  const lockTimerRef = useRef<number | undefined>(undefined);
 
   focusedRef.current = focused;
   busyRef.current = busy;
   heldRef.current = heldDrink;
+  inBedRef.current = inBed;
+  inCombiSeatRef.current = inCombiSeat;
 
   const playHandAnim = useCallback((type: HandAnimType) => {
     window.clearTimeout(animTimerRef.current);
@@ -177,12 +196,105 @@ export function SceneView({
   );
 
   useEffect(() => {
+    const syncLock = () => {
+      setIsPointerLocked(document.pointerLockElement === stageRef.current);
+    };
+    document.addEventListener('pointerlockchange', syncLock);
     return () => {
+      document.removeEventListener('pointerlockchange', syncLock);
+      window.clearTimeout(lockTimerRef.current);
       if (document.pointerLockElement === stageRef.current) {
         document.exitPointerLock?.();
       }
     };
   }, []);
+
+  const lockPointerRef = useRef<() => void>(() => {});
+  const modalBlockRef = useRef(false);
+  modalBlockRef.current = anyModalOpen || Boolean(run.pendingEvent);
+
+  // Whenever a modal opens, release the pointer so the cursor is usable.
+  useEffect(() => {
+    if (anyModalOpen || run.pendingEvent) {
+      window.clearTimeout(lockTimerRef.current);
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
+  }, [anyModalOpen, run.pendingEvent]);
+
+  const wasBlockedRef = useRef(false);
+  useEffect(() => {
+    const blocked = anyModalOpen || Boolean(run.pendingEvent);
+    if (wasBlockedRef.current && !blocked) lockPointerRef.current();
+    wasBlockedRef.current = blocked;
+  }, [anyModalOpen, run.pendingEvent]);
+
+  const requestStageLock = useCallback(() => {
+    const el = stageRef.current;
+    if (!el || document.pointerLockElement === el || modalBlockRef.current) return;
+    try {
+      const res = el.requestPointerLock?.() as unknown as Promise<void> | undefined;
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } catch {
+      // Ignore browser pointer-lock cooldown errors
+    }
+  }, []);
+
+  const lockPointer = useCallback(() => {
+    window.clearTimeout(lockTimerRef.current);
+    requestStageLock();
+    lockTimerRef.current = window.setTimeout(() => {
+      requestStageLock();
+    }, 25);
+  }, [requestStageLock]);
+  lockPointerRef.current = lockPointer;
+
+  const handleLeaveBed = useCallback(() => {
+    if (inBedRef.current) {
+      inBedRef.current = false;
+      playGetUpSound();
+    }
+    setInBed(false);
+    if (!anyModalOpen && !run.pendingEvent) lockPointer();
+  }, [anyModalOpen, lockPointer, run.pendingEvent]);
+
+  const handleLeaveCombiSeat = useCallback(() => {
+    if (inCombiSeatRef.current) {
+      inCombiSeatRef.current = false;
+      playGetUpSound();
+    }
+    setInCombiSeat(false);
+    if (!anyModalOpen && !run.pendingEvent) lockPointer();
+  }, [anyModalOpen, lockPointer, run.pendingEvent]);
+
+  const openPhone = useCallback(() => {
+    unlockGameAudio();
+    playPhoneToggleSound(true);
+    setPhoneOpen(true);
+  }, []);
+
+  const closePhone = useCallback(() => {
+    unlockGameAudio();
+    playPhoneToggleSound(false);
+    setPhoneOpen(false);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
+
+  const closeMixer = useCallback(() => {
+    setMixerOpen(false);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
+
+  const closeNpcChat = useCallback(() => {
+    setActiveNpcId(null);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
+
+  const closeBouncer = useCallback(() => {
+    setBouncerOpen(false);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
 
   // Reset room-specific states when switching zones
   useEffect(() => {
@@ -229,7 +341,8 @@ export function SceneView({
     });
     playDrinkSound();
     setMixerOpen(false);
-  }, []);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
 
   const commitFinishedDrink = useCallback(
     (drink: HeldDrink, playerSips: number, timestamps: number[]) => {
@@ -305,7 +418,8 @@ export function SceneView({
     }
 
     if (item.kind === 'open-phone') {
-      setPhoneOpen(true);
+      playDoorSound(true);
+      openPhone();
       return true;
     }
 
@@ -337,6 +451,7 @@ export function SceneView({
           flashNotice(t.game.hud.finishDrinkFirst);
           return false;
         }
+        playPickupSound();
         handleGrabDrink(item.action);
         return false;
       }
@@ -344,27 +459,38 @@ export function SceneView({
         playFoodSound();
         playHandAnim('eat');
       } else if (item.targetCode === 'socialize') playHandAnim('chat');
-      else if (item.targetCode === 'dance') playHandAnim('dance');
+      else if (item.targetCode === 'dance') {
+        playDanceSound();
+        playHandAnim('dance');
+      } else if (item.targetCode === 'restroom') {
+        playRestroomSound();
+      } else if (item.targetCode === 'fresh-air') {
+        playFreshAirSound();
+      }
       onAction(item.targetCode);
       return false;
     }
 
     if (item.kind === 'zone') {
+      playDoorSound(false);
       onMoveZone(item.targetCode as GameZone);
       return false;
     }
 
     if (item.kind === 'board-combi') {
+      playDoorSound(false);
       onBoardCombi();
       return false;
     }
 
     if (item.kind === 'exit-combi') {
+      playDoorSound(false);
       onExitCombi();
       return false;
     }
 
     if (item.kind === 'club') {
+      playDoorSound(false);
       setBouncerOpen(true);
       return true;
     }
@@ -379,46 +505,130 @@ export function SceneView({
     onExitCombi,
     onMoveZone,
     onPickupId,
+    openPhone,
     playHandAnim,
     run.pendingEvent,
     t.game.hud.finishDrinkFirst,
   ]);
 
-  // [P] phone; [E] interact or sip; the mouse only controls the view
+  const holdRef = useRef<{ id: string; start: number; raf: number } | null>(null);
+  const triggerFocusedRef = useRef<() => boolean>(() => false);
+  triggerFocusedRef.current = triggerFocused;
+
+  const cancelHold = useCallback(() => {
+    if (holdRef.current) {
+      cancelAnimationFrame(holdRef.current.raf);
+      holdRef.current = null;
+    }
+    setHoldProgress(0);
+  }, []);
+
+  const startHold = useCallback(
+    (id: string) => {
+      cancelHold();
+      const state = { id, start: performance.now(), raf: 0 };
+      holdRef.current = state;
+      const step = () => {
+        if (holdRef.current !== state) return;
+        if (focusedRef.current?.id !== id) {
+          cancelHold();
+          return;
+        }
+        const p = Math.min(1, (performance.now() - state.start) / HOLD_INTERACT_MS);
+        setHoldProgress(p);
+        if (p >= 1) {
+          cancelHold();
+          triggerFocusedRef.current();
+          return;
+        }
+        state.raf = requestAnimationFrame(step);
+      };
+      state.raf = requestAnimationFrame(step);
+    },
+    [cancelHold],
+  );
+
+  useEffect(() => cancelHold, [cancelHold]);
+
+  useEffect(() => {
+    if (anyModalOpen || run.pendingEvent) cancelHold();
+  }, [anyModalOpen, cancelHold, run.pendingEvent]);
+
+  // [P] phone; hold [E] grab/open; left click drink/eat
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyE') unlockGameAudio();
-      if (e.code === 'KeyP' && !run.pendingEvent && !mixerOpen && !bouncerOpen && !activeNpc) {
+      unlockGameAudio();
+      if (e.code === 'Escape' && anyModalOpen) {
         e.preventDefault();
-        setPhoneOpen((prev) => !prev);
+        if (phoneOpen) setPhoneOpen(false);
+        if (mixerOpen) setMixerOpen(false);
+        if (bouncerOpen) setBouncerOpen(false);
+        if (activeNpcId) setActiveNpcId(null);
+        return;
+      }
+      if (
+        e.code === 'KeyP' &&
+        !e.repeat &&
+        !run.pendingEvent &&
+        !mixerOpen &&
+        !bouncerOpen &&
+        !activeNpc
+      ) {
+        e.preventDefault();
+        if (phoneOpen) closePhone();
+        else openPhone();
         return;
       }
       if (e.code === 'KeyE' && !e.repeat && !run.pendingEvent && !anyModalOpen) {
         e.preventDefault();
-        if (focusedRef.current?.kind !== 'npc' && heldRef.current) {
-          takeSip();
-        } else {
-          triggerFocused();
-        }
+        const item = focusedRef.current;
+        if (!item || isConsumeInteractable(item)) return;
+        if (isHoldInteractable(item)) startHold(item.id);
+        else triggerFocused();
       }
     };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'KeyE') cancelHold();
+    };
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.button !== 0 || run.pendingEvent || anyModalOpen) return;
+      if (e.button !== 0) return;
+      unlockGameAudio();
+      if (run.pendingEvent || anyModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, .modal-backdrop, .fps-quick-menu')) return;
-      unlockGameAudio();
-      if (document.pointerLockElement !== stageRef.current) {
-        stageRef.current?.requestPointerLock?.();
+      lockPointer();
+      const item = focusedRef.current;
+      if (heldRef.current) {
+        takeSip();
+      } else if (item && isConsumeInteractable(item)) {
+        triggerFocused();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('mousedown', handleMouseDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [activeNpc, anyModalOpen, bouncerOpen, mixerOpen, run.pendingEvent, takeSip]);
+  }, [
+    activeNpc,
+    activeNpcId,
+    anyModalOpen,
+    bouncerOpen,
+    cancelHold,
+    closePhone,
+    lockPointer,
+    mixerOpen,
+    openPhone,
+    phoneOpen,
+    run.pendingEvent,
+    startHold,
+    takeSip,
+    triggerFocused,
+  ]);
 
   const handleNpcTopicSelect = useCallback(
     async (
@@ -452,7 +662,10 @@ export function SceneView({
   const isDizzy = effectiveAlcohol >= 45;
 
   return (
-    <div ref={stageRef} className={`fps-stage ${isCritical ? 'is-critical' : ''}`}>
+    <div
+      ref={stageRef}
+      className={`fps-stage ${isCritical ? 'is-critical' : ''} ${isPointerLocked && !anyModalOpen && !run.pendingEvent ? 'is-locked' : ''}`}
+    >
       <div className="fps-canvas-wrap" style={alcoholStyle}>
         <SceneCanvas
           zone={run.zone}
@@ -467,8 +680,8 @@ export function SceneView({
           focusedId={focused?.id ?? null}
           heldDrink={heldDrink}
           handAnimation={handAnim}
-          onLeaveBed={() => setInBed(false)}
-          onLeaveCombiSeat={() => setInCombiSeat(false)}
+          onLeaveBed={handleLeaveBed}
+          onLeaveCombiSeat={handleLeaveCombiSeat}
           onFocusChange={setFocused}
         />
       </div>
@@ -490,13 +703,14 @@ export function SceneView({
         heldDrink={heldDrink}
         inBed={inBed}
         inCombiSeat={inCombiSeat}
+        holdProgress={holdProgress}
         modalOpen={anyModalOpen}
         busy={busy}
         error={error}
         localNotice={localNotice}
-        onOpenPhone={() => setPhoneOpen(true)}
-        onLeaveBed={() => setInBed(false)}
-        onLeaveCombiSeat={() => setInCombiSeat(false)}
+        onOpenPhone={openPhone}
+        onLeaveBed={handleLeaveBed}
+        onLeaveCombiSeat={handleLeaveCombiSeat}
       />
 
       {phoneOpen && (
@@ -505,7 +719,7 @@ export function SceneView({
           busy={busy}
           onChoosePlan={onChoosePlan}
           onBuyTicket={onBuyTicket}
-          onClose={() => setPhoneOpen(false)}
+          onClose={closePhone}
         />
       )}
 
@@ -516,7 +730,7 @@ export function SceneView({
           heldDrinkName={heldDrink?.name ?? null}
           onShareDrink={shareCupSipWithNpc}
           onSelectTopic={handleNpcTopicSelect}
-          onClose={() => setActiveNpcId(null)}
+          onClose={closeNpcChat}
         />
       )}
 
@@ -526,13 +740,14 @@ export function SceneView({
           busy={busy}
           onOpenPhone={() => {
             setBouncerOpen(false);
-            setPhoneOpen(true);
+            openPhone();
           }}
           onConfirmEntry={() => {
             setBouncerOpen(false);
+            if (!run.pendingEvent) lockPointer();
             onGoToClub();
           }}
-          onClose={() => setBouncerOpen(false)}
+          onClose={closeBouncer}
         />
       )}
 
@@ -540,7 +755,7 @@ export function SceneView({
         <DrinkMixerModal
           drinks={availableDrinks}
           onConfirm={handleGrabDrink}
-          onClose={() => setMixerOpen(false)}
+          onClose={closeMixer}
         />
       )}
     </div>

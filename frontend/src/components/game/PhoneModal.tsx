@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { playPhoneActionSound } from '@/audio/gameAudio';
 import { useLanguage } from '@/context/LanguageContext';
 import type { RunView, SelectableNightPlan } from '@/types/api';
 
@@ -118,7 +119,10 @@ export function PhoneModal({
                     type="button"
                     className="btn btn-primary"
                     disabled={busy}
-                    onClick={() => onChoosePlan('pregame_friends')}
+                    onClick={() => {
+                      playPhoneActionSound();
+                      onChoosePlan('pregame_friends');
+                    }}
                   >
                     {isEs
                       ? '🏠 Hacer previa en casa con los pibes (+1 amigo, +8 hype)'
@@ -128,7 +132,10 @@ export function PhoneModal({
                     type="button"
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => onChoosePlan('direct_friends')}
+                    onClick={() => {
+                      playPhoneActionSound();
+                      onChoosePlan('direct_friends');
+                    }}
                   >
                     {isEs
                       ? '🚌 Ir directo al boliche con amigos (+1 amigo, +10% energía)'
@@ -138,7 +145,10 @@ export function PhoneModal({
                     type="button"
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => onChoosePlan('direct_solo')}
+                    onClick={() => {
+                      playPhoneActionSound();
+                      onChoosePlan('direct_solo');
+                    }}
                   >
                     {isEs
                       ? '🚶 Ir directo al boliche solo (+$15 ahorrados)'
@@ -171,7 +181,10 @@ export function PhoneModal({
                       type="button"
                       className="btn btn-primary"
                       disabled={busy || !canAffordTicket}
-                      onClick={onBuyTicket}
+                      onClick={() => {
+                        playPhoneActionSound();
+                        onBuyTicket();
+                      }}
                     >
                       {canAffordTicket
                         ? isEs

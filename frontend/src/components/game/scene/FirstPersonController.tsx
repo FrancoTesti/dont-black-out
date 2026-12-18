@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GameZone } from '@/types/api';
+import { playFootstepSound } from '@/audio/gameAudio';
 import { getZoneObstacles, ZONE_BOUNDS, type Aabb, type ResolvedInteractable } from './interactables';
 import { getNpcLiveTransform, ZONE_NPC_PLACEMENTS } from './zoneNpcs';
 
@@ -95,6 +96,8 @@ export function FirstPersonController({
   const inSeatRef = useRef(inCombiSeat);
   const activeNpcIdsRef = useRef(activeNpcIds);
   const talkingFrozenTimeRef = useRef<number | null>(null);
+  const stepDistRef = useRef(0);
+  const wasWalkingRef = useRef(false);
 
   interactablesRef.current = interactables;
   onFocusRef.current = onFocusChange;
@@ -110,6 +113,8 @@ export function FirstPersonController({
     const bounds = ZONE_BOUNDS[zone];
     velRef.current.set(0, 0, 0);
     lastFocusedIdRef.current = null;
+    stepDistRef.current = 0;
+    wasWalkingRef.current = false;
     onFocusRef.current(null);
 
     if (zone === 'bedroom' && inBedRef.current) {
@@ -306,6 +311,21 @@ export function FirstPersonController({
     const horizSpeed = Math.hypot(velRef.current.x, velRef.current.z);
     if (horizSpeed > 0.2) {
       walkCycleRef.current += dt * (6.5 + horizSpeed * 1.1);
+    }
+    const isWalking = !frozen && !seatedOrLying && !talkingNpcId && horizSpeed > 0.55;
+    if (isWalking) {
+      if (!wasWalkingRef.current) {
+        wasWalkingRef.current = true;
+        stepDistRef.current = 0.95;
+      }
+      stepDistRef.current += horizSpeed * dt;
+      if (stepDistRef.current >= 1.38) {
+        stepDistRef.current %= 1.38;
+        playFootstepSound(zone);
+      }
+    } else {
+      wasWalkingRef.current = false;
+      stepDistRef.current = 0;
     }
     const roadBump = zone === 'combi' ? Math.sin(t * 9.5) * 0.011 : 0;
     const bobY =

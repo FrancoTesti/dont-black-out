@@ -328,7 +328,7 @@ export function NpcChatModal({
       window.setTimeout(() => {
         setNpcLine(result.npcReply);
         setPhase('reply');
-      }, 1800);
+      }, 4500);
     },
     [busy, isEs, npc.id, onSelectTopic],
   );

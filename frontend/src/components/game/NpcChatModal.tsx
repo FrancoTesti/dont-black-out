@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { NpcDialogueView, NpcSubtopic, NpcTopic, ZoneNpcView } from '@/types/api';
 
@@ -13,14 +13,6 @@ interface NpcChatModalProps {
     subtopic?: NpcSubtopic,
   ) => Promise<NpcDialogueView | null>;
   onClose: () => void;
-}
-
-interface ChatTurn {
-  playerLine: string;
-  npcReply: string;
-  delta: number;
-  becameFriends: boolean;
-  fightTriggered: boolean;
 }
 
 function getMoodLabel(
@@ -44,28 +36,31 @@ function getBarColor(affinity: number, hostile: boolean, befriended: boolean): s
   return '#ffd166';
 }
 
-export function NpcChatModal({
-  npc,
-  busy,
-  heldDrinkName,
-  onShareDrink,
-  onSelectTopic,
-  onClose,
-}: NpcChatModalProps) {
-  const { locale } = useLanguage();
-  const isEs = locale === 'es';
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
-  const [lastDelta, setLastDelta] = useState<number | null>(null);
-  const [shaking, setShaking] = useState(false);
+const ANSWER_SECONDS = 15;
+const OPTIONS_TOTAL = 5;
+const RUDE_COUNT = 2;
 
-  const topics: Array<{
-    code: NpcTopic;
-    subtopic?: NpcSubtopic;
-    icon: string;
-    labelEs: string;
-    labelEn: string;
-    rude?: boolean;
-  }> = [
+type Phase = 'npc' | 'choose' | 'player' | 'reply' | 'silence';
+
+type TopicOption = {
+  code: NpcTopic;
+  subtopic?: NpcSubtopic;
+  icon: string;
+  labelEs: string;
+  labelEn: string;
+  rude?: boolean;
+};
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const ALL_TOPICS: TopicOption[] = [
     { code: 'football', icon: '⚽', labelEs: 'Fútbol', labelEn: 'Football' },
     {
       code: 'football',
@@ -223,75 +218,180 @@ export function NpcChatModal({
       labelEn: 'Make a rude comment',
       rude: true,
     },
-  ];
+];
 
-  const handleTopicClick = async (topic: (typeof topics)[number]) => {
-    if (busy) return;
-    const result = await onSelectTopic(npc.id, topic.code, topic.subtopic);
-    if (!result) return;
-
-    setLastDelta(result.affinityDelta);
-    setTurns((prev) => [
-      ...prev,
-      {
-        playerLine: result.playerLine,
-        npcReply: result.npcReply,
-        delta: result.affinityDelta,
-        becameFriends: result.becameFriends,
-        fightTriggered: result.fightTriggered,
-      },
-    ]);
-
-    if (result.fightTriggered) {
-      setShaking(true);
-      window.setTimeout(() => setShaking(false), 650);
+/** 3 good options (from this NPC's favourite topics) + 2 rude ones, shuffled. */
+function buildOptions(favorites: string[], talked: string[]): TopicOption[] {
+  const good = ALL_TOPICS.filter((t) => !t.rude && t.subtopic);
+  const favs = favorites.length > 0 ? favorites : ['vibe', 'football'];
+  const pool = shuffle(good.filter((t) => favs.includes(t.code)));
+  const rest = shuffle(good.filter((t) => !favs.includes(t.code)));
+  const fresh = (t: TopicOption) => !talked.includes(t.subtopic ?? t.code);
+  const ordered = [...pool.filter(fresh), ...pool.filter((t) => !fresh(t)), ...rest];
+  const picked: TopicOption[] = [];
+  const usedTopics = new Set<string>();
+  // prefer variety across topics
+  for (const t of ordered) {
+    if (picked.length >= OPTIONS_TOTAL - RUDE_COUNT) break;
+    if (!usedTopics.has(t.code)) {
+      picked.push(t);
+      usedTopics.add(t.code);
     }
-  };
+  }
+  for (const t of ordered) {
+    if (picked.length >= OPTIONS_TOTAL - RUDE_COUNT) break;
+    if (!picked.includes(t)) picked.push(t);
+  }
+  const rude = shuffle(ALL_TOPICS.filter((t) => t.rude)).slice(0, RUDE_COUNT);
+  return shuffle([...picked, ...rude]);
+}
+
+export function NpcChatModal({
+  npc,
+  busy,
+  heldDrinkName,
+  onShareDrink,
+  onSelectTopic,
+  onClose,
+}: NpcChatModalProps) {
+  const { locale } = useLanguage();
+  const isEs = locale === 'es';
+  const [phase, setPhase] = useState<Phase>('npc');
+  const [npcLine, setNpcLine] = useState(npc.greeting);
+  const [playerLine, setPlayerLine] = useState('');
+  const [lastDelta, setLastDelta] = useState<number | null>(null);
+  const [flag, setFlag] = useState<'fight' | 'friend' | null>(null);
+  const [shaking, setShaking] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(ANSWER_SECONDS);
+  const [round, setRound] = useState(0);
+  const [talked, setTalked] = useState<string[]>(npc.talkedTopics);
+  const resolving = useRef(false);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const options = useMemo(() => buildOptions(npc.favoriteTopics ?? [], talked), [npc.id, round]);
+
+  const showChoices = useCallback(() => {
+    setRound((r) => r + 1);
+    setTimeLeft(ANSWER_SECONDS);
+    resolving.current = false;
+    setPhase('choose');
+  }, []);
+
+  // Greeting subtitle -> options
+  useEffect(() => {
+    if (phase !== 'npc') return;
+    const t = window.setTimeout(showChoices, 1800);
+    return () => window.clearTimeout(t);
+  }, [phase, showChoices]);
+
+  // After the NPC reply (or silence) -> next options
+  useEffect(() => {
+    if (phase !== 'reply' && phase !== 'silence') return;
+    const t = window.setTimeout(showChoices, 3200);
+    return () => window.clearTimeout(t);
+  }, [phase, showChoices]);
+
+  // After the player line -> wait for NPC reply handled in pick()
+
+  const pick = useCallback(
+    async (item: TopicOption) => {
+      if (busy || resolving.current) return;
+      resolving.current = true;
+      setPhase('player');
+      setPlayerLine(isEs ? item.labelEs : item.labelEn);
+      const result = await onSelectTopic(npc.id, item.code, item.subtopic);
+      if (!result) {
+        resolving.current = false;
+        setPhase('choose');
+        return;
+      }
+      setTalked((prev) => [...prev, item.subtopic ?? item.code]);
+      setPlayerLine(result.playerLine);
+      setLastDelta(result.affinityDelta);
+      setFlag(result.fightTriggered ? 'fight' : result.becameFriends ? 'friend' : null);
+      if (result.fightTriggered) {
+        setShaking(true);
+        window.setTimeout(() => setShaking(false), 650);
+      }
+      window.setTimeout(() => {
+        setNpcLine(result.npcReply);
+        setPhase('reply');
+      }, 1800);
+    },
+    [busy, isEs, npc.id, onSelectTopic],
+  );
+
+  // Countdown
+  useEffect(() => {
+    if (phase !== 'choose') return;
+    if (timeLeft <= 0) {
+      resolving.current = true;
+      setPlayerLine(isEs ? '… (no dijiste nada)' : '… (you said nothing)');
+      setNpcLine(
+        isEs
+          ? `${npc.name} te mira raro y mira el celular. Se enfrió el clima…`
+          : `${npc.name} gives you a weird look and checks their phone. Awkward…`,
+      );
+      setFlag(null);
+      setPhase('silence');
+      return;
+    }
+    const t = window.setTimeout(() => setTimeLeft((v) => +(v - 0.1).toFixed(1)), 100);
+    return () => window.clearTimeout(t);
+  }, [phase, timeLeft, isEs, npc.name]);
+
+  // Number keys 1-5
+  useEffect(() => {
+    if (phase !== 'choose') return;
+    const onKey = (e: KeyboardEvent) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= options.length) {
+        e.stopPropagation();
+        void pick(options[n - 1]);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [phase, options, pick]);
 
   const handleShareClick = async () => {
-    if (busy || !onShareDrink || !heldDrinkName) return;
+    if (busy || !onShareDrink || !heldDrinkName || phase !== 'choose') return;
     const reply = await onShareDrink(npc.id);
     if (!reply) return;
     setLastDelta(16);
-    setTurns((prev) => [
-      ...prev,
-      {
-        playerLine: isEs
-          ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
-          : `🥤 Here, share a sip of my ${heldDrinkName}.`,
-        npcReply: reply,
-        delta: 16,
-        becameFriends: false,
-        fightTriggered: false,
-      },
-    ]);
+    setFlag(null);
+    resolving.current = true;
+    setPlayerLine(
+      isEs
+        ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
+        : `🥤 Here, share a sip of my ${heldDrinkName}.`,
+    );
+    setNpcLine(reply);
+    setPhase('reply');
   };
 
   const barColor = getBarColor(npc.affinity, npc.hostile, npc.befriended);
   const moodLabel = getMoodLabel(npc.affinity, npc.hostile, npc.befriended, isEs);
+  const choosing = phase === 'choose';
+  const showPlayer = phase === 'player';
+  const pct = Math.max(0, Math.min(100, (timeLeft / ANSWER_SECONDS) * 100));
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className={`modal-card npc-chat-card ${shaking ? 'is-fight-shake' : ''}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="npc-chat-head">
-          <div>
-            <span className="scene-phase-pill">{moodLabel}</span>
-            <h2>{npc.name}</h2>
-            {npc.bio && <p className="npc-bio">{npc.bio}</p>}
+    <div className="tt-backdrop">
+      <div className={`tt-stage ${shaking ? 'is-fight-shake' : ''}`}>
+        <div className="tt-top">
+          <div className="tt-who">
+            <strong>{npc.name}</strong>
+            <span>{moodLabel}</span>
           </div>
-          <button type="button" className="phone-close-btn" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-
-        {/* Affinity / Agrado meter */}
-        <div className="npc-affinity-box">
-          <div className="npc-affinity-head">
-            <span>{isEs ? 'Nivel de Agrado' : 'Likability / Affinity'}</span>
-            <strong>
+          <div className="tt-affinity" title={isEs ? 'Nivel de agrado' : 'Affinity'}>
+            <div className="tt-affinity-track">
+              <div
+                className="tt-affinity-fill"
+                style={{ width: `${Math.max(0, Math.min(100, npc.affinity))}%`, background: barColor }}
+              />
+            </div>
+            <small>
               {npc.affinity}%
               {lastDelta !== null && lastDelta !== 0 && (
                 <em className={lastDelta > 0 ? 'delta-up' : 'delta-down'}>
@@ -299,86 +399,68 @@ export function NpcChatModal({
                   ({lastDelta > 0 ? `+${lastDelta}` : lastDelta})
                 </em>
               )}
-            </strong>
+            </small>
           </div>
-          <div className="fps-bar-track npc-affinity-track">
-            <div
-              className="fps-bar-fill"
-              style={{
-                width: `${Math.max(0, Math.min(100, npc.affinity))}%`,
-                background: barColor,
-              }}
-            />
-          </div>
-          <small className="npc-affinity-hint">
-            {isEs
-              ? '80%+ suma +1 Amigo · Comentarios irrespetuosos bajan el agrado y pueden desatar pelea'
-              : '80%+ adds +1 Friend · Disrespectful comments drop affinity and can start a fight'}
-          </small>
-        </div>
-
-        {/* Conversation log */}
-        <div className="npc-dialogue-feed">
-          <div className="chat-bubble is-in">
-            <span className="chat-sender">{npc.name}</span>
-            <p>{npc.greeting}</p>
-          </div>
-
-          {turns.map((turn, idx) => (
-            <div key={idx} className="npc-turn-pair">
-              <div className="chat-bubble is-out">
-                <p>{turn.playerLine}</p>
-              </div>
-              <div
-                className={`chat-bubble is-in ${turn.fightTriggered ? 'is-fight-bubble' : turn.becameFriends ? 'is-friend-bubble' : ''}`}
-              >
-                <span className="chat-sender">{npc.name}</span>
-                <p>{turn.npcReply}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Share held cup action */}
-        {heldDrinkName && onShareDrink && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={handleShareClick}
-          >
-            {isEs
-              ? `🥤 Compartir vaso de ${heldDrinkName} (+Agrado, menos alcohol para vos)`
-              : `🥤 Share cup of ${heldDrinkName} (+Affinity, less alcohol for you)`}
+          <button type="button" className="phone-close-btn" onClick={onClose}>
+            ✕
           </button>
-        )}
-
-        {/* Topic buttons */}
-        <div className="npc-topic-label">
-          {isEs ? '¿De qué querés hablar?' : 'Choose a conversation topic:'}
-        </div>
-        <div className="npc-topics-grid">
-          {topics.map((item) => {
-            const seen = npc.talkedTopics.includes(item.subtopic ?? item.code);
-            return (
-              <button
-                key={item.subtopic ?? item.code}
-                type="button"
-                disabled={busy}
-                className={`npc-topic-btn ${item.rude ? 'is-rude' : ''} ${seen && !item.rude ? 'is-seen' : ''}`}
-                onClick={() => handleTopicClick(item)}
-              >
-                <span>{item.icon}</span>
-                <span>{isEs ? item.labelEs : item.labelEn}</span>
-                {seen && !item.rude && <small>✓</small>}
-              </button>
-            );
-          })}
         </div>
 
-        <button type="button" className="btn btn-secondary npc-leave-btn" onClick={onClose}>
-          {isEs ? 'Seguir caminando' : 'Keep walking'}
-        </button>
+        <div className="tt-bottom">
+          {!choosing && (
+            <p
+              key={`${phase}-${showPlayer ? playerLine : npcLine}`}
+              className={`tt-subtitle ${showPlayer || (phase === 'silence' && false) ? 'is-player' : ''} ${
+                phase === 'reply' && flag === 'fight' ? 'is-fight' : ''
+              } ${phase === 'reply' && flag === 'friend' ? 'is-friend' : ''}`}
+            >
+              <span className="tt-speaker">{showPlayer ? (isEs ? 'Vos' : 'You') : npc.name}</span>
+              {showPlayer ? playerLine : npcLine}
+            </p>
+          )}
+
+          {choosing && (
+            <>
+              <p className="tt-subtitle tt-dim">
+                <span className="tt-speaker">{npc.name}</span>
+                {npcLine}
+              </p>
+              <div className="tt-timer" aria-hidden>
+                <div
+                  className={`tt-timer-fill ${timeLeft <= 5 ? 'is-low' : ''}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="tt-options">
+                {options.map((item, idx) => (
+                  <button
+                    key={`${round}-${item.subtopic ?? item.code}`}
+                    type="button"
+                    disabled={busy}
+                    className="tt-option"
+                    onClick={() => void pick(item)}
+                  >
+                    <b>{idx + 1}</b>
+                    <span>
+                      {item.icon} {isEs ? item.labelEs : item.labelEn}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {heldDrinkName && onShareDrink && (
+                <button type="button" className="tt-share" disabled={busy} onClick={handleShareClick}>
+                  {isEs
+                    ? `🥤 Compartir vaso de ${heldDrinkName}`
+                    : `🥤 Share cup of ${heldDrinkName}`}
+                </button>
+              )}
+            </>
+          )}
+
+          <button type="button" className="tt-leave" onClick={onClose}>
+            {isEs ? 'Seguir caminando' : 'Keep walking'}
+          </button>
+        </div>
       </div>
     </div>
   );

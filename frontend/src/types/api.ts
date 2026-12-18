@@ -37,6 +37,7 @@ export interface ZoneNpcView {
   befriended: boolean;
   hostile: boolean;
   talkedTopics: string[];
+  favoriteTopics?: string[];
 }
 
 export interface NpcDialogueView {

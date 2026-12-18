@@ -83,6 +83,7 @@ export interface RunView {
     befriended: boolean;
     hostile: boolean;
     talkedTopics: string[];
+    favoriteTopics?: string[];
   }>;
   availableActions: Array<{
     code: string;
@@ -322,6 +323,7 @@ export class GameService {
           befriended: rel?.befriended ?? false,
           hostile: rel?.hostile ?? false,
           talkedTopics: rel?.talkedTopics ?? [],
+          favoriteTopics: npc.favoriteTopics,
         };
       });
 

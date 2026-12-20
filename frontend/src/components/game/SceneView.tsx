@@ -14,10 +14,14 @@ import type {
 import { BouncerDoorModal } from './BusRideModal';
 import { DrinkMixerModal } from './DrinkMixerModal';
 import { GameHud } from './GameHud';
+import { MusicPlayerModal } from './MusicPlayerModal';
 import { NpcChatModal } from './NpcChatModal';
 import { PauseMenu } from './PauseMenu';
 import { PhoneModal } from './PhoneModal';
 import {
+  getCustomTrackName,
+  MUSIC_TRACKS,
+  playCustomMusic,
   playDanceSound,
   playDoorSound,
   playDrinkSound,
@@ -31,9 +35,11 @@ import {
   playShareDrinkSound,
   playSipSound,
   playTalkSound,
-  startClubMusic,
+  setCustomMusicFile,
+  startMusicTrack,
   stopClubMusic,
   unlockGameAudio,
+  type MusicTrackId,
 } from '@/audio/gameAudio';
 import {
   isNpcSpeaking,
@@ -148,6 +154,11 @@ export function SceneView({
   const [mixerOpen, setMixerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [bouncerOpen, setBouncerOpen] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicTrackId, setMusicTrackId] = useState<MusicTrackId>('cachengue');
+  const [usingCustomMusic, setUsingCustomMusic] = useState(false);
+  const [customTrackName, setCustomTrackName] = useState<string | null>(() => getCustomTrackName());
   const [activeNpcId, setActiveNpcId] = useState<string | null>(null);
   const [heldDrink, setHeldDrink] = useState<HeldDrink | null>(null);
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
@@ -172,7 +183,8 @@ export function SceneView({
     [activeNpcId, run.zoneNpcs],
   );
 
-  const anyModalOpen = pauseOpen || mixerOpen || phoneOpen || bouncerOpen || Boolean(activeNpc);
+  const anyModalOpen =
+    pauseOpen || mixerOpen || phoneOpen || bouncerOpen || musicOpen || Boolean(activeNpc);
   const focusedRef = useRef<ResolvedInteractable | null>(null);
   const busyRef = useRef(busy);
   const heldRef = useRef<HeldDrink | null>(null);
@@ -259,12 +271,21 @@ export function SceneView({
           turnOnLightLabel: isEs ? 'Prender la luz' : 'Turn on light',
           lightOnSub: isEs ? '💡 Luz del techo encendida' : '💡 Ceiling light on',
           lightOffSub: isEs ? '🌑 Luz del techo apagada' : '🌑 Ceiling light off',
+          musicLabel: isEs ? 'Equipo de música' : 'Music system',
+          musicSub: musicPlaying
+            ? isEs
+              ? '🔊 Sonando · Cambiar tema o apagar'
+              : '🔊 Playing · Switch track or turn off'
+            : isEs
+              ? '🎵 Prender música o elegir tema'
+              : '🎵 Turn on music or pick a track',
         },
         { bedroomLightOn },
       ),
     [
       bedroomLightOn,
       isEs,
+      musicPlaying,
       run,
       t.game.free,
       t.game.hud.goToPrefix,
@@ -380,6 +401,61 @@ export function SceneView({
     if (!run.pendingEvent) lockPointer();
   }, [lockPointer, run.pendingEvent]);
 
+  const closeMusic = useCallback(() => {
+    setMusicOpen(false);
+    if (!run.pendingEvent) lockPointer();
+  }, [lockPointer, run.pendingEvent]);
+
+  const handleToggleMusic = useCallback(() => {
+    unlockGameAudio();
+    if (musicPlaying) {
+      stopClubMusic();
+      setMusicPlaying(false);
+    } else {
+      if (usingCustomMusic && playCustomMusic()) {
+        setMusicPlaying(true);
+      } else {
+        setUsingCustomMusic(false);
+        startMusicTrack(musicTrackId);
+        setMusicPlaying(true);
+      }
+    }
+  }, [musicPlaying, musicTrackId, usingCustomMusic]);
+
+  const handleSelectMusicTrack = useCallback((nextId: MusicTrackId) => {
+    unlockGameAudio();
+    setUsingCustomMusic(false);
+    setMusicTrackId(nextId);
+    startMusicTrack(nextId);
+    setMusicPlaying(true);
+  }, []);
+
+  const handleStepMusicTrack = useCallback(
+    (delta: number) => {
+      const idx = MUSIC_TRACKS.findIndex((t) => t.id === musicTrackId);
+      const nextIdx = (idx + delta + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+      handleSelectMusicTrack(MUSIC_TRACKS[nextIdx].id);
+    },
+    [handleSelectMusicTrack, musicTrackId],
+  );
+
+  const handleUploadMusicFile = useCallback((file: File) => {
+    unlockGameAudio();
+    const name = setCustomMusicFile(file);
+    setCustomTrackName(name);
+    setUsingCustomMusic(true);
+    playCustomMusic();
+    setMusicPlaying(true);
+  }, []);
+
+  const handlePlayCustomMusic = useCallback(() => {
+    unlockGameAudio();
+    if (playCustomMusic()) {
+      setUsingCustomMusic(true);
+      setMusicPlaying(true);
+    }
+  }, []);
+
   // Reset room-specific states when switching zones
   useEffect(() => {
     setActiveNpcId(null);
@@ -404,12 +480,20 @@ export function SceneView({
 
   useEffect(() => {
     if (run.phase === 'club') {
-      startClubMusic();
-    } else {
-      stopClubMusic();
+      setUsingCustomMusic(false);
+      setMusicTrackId('techno');
+      startMusicTrack('techno');
+      setMusicPlaying(true);
     }
-    return stopClubMusic;
+    return () => {
+      if (run.phase === 'club') {
+        stopClubMusic();
+        setMusicPlaying(false);
+      }
+    };
   }, [run.phase]);
+
+  useEffect(() => () => stopClubMusic(), []);
 
   const handleGrabDrink = useCallback((action: RunActionView, mixRatio?: number) => {
     const spec = DRINK_SPECS[action.code];
@@ -557,6 +641,11 @@ export function SceneView({
       return false;
     }
 
+    if (item.kind === 'music') {
+      setMusicOpen(true);
+      return true;
+    }
+
     if (item.kind === 'mixer') {
       if (heldRef.current) {
         flashNotice(t.game.hud.finishDrinkFirst);
@@ -687,6 +776,7 @@ export function SceneView({
         if (phoneOpen) setPhoneOpen(false);
         if (mixerOpen) setMixerOpen(false);
         if (bouncerOpen) setBouncerOpen(false);
+        if (musicOpen) setMusicOpen(false);
         if (activeNpcId) setActiveNpcId(null);
         return;
       }
@@ -748,6 +838,7 @@ export function SceneView({
     closePhone,
     lockPointer,
     mixerOpen,
+    musicOpen,
     openPhone,
     phoneOpen,
     run.pendingEvent,
@@ -926,6 +1017,22 @@ export function SceneView({
             onGoToClub();
           }}
           onClose={closeBouncer}
+        />
+      )}
+
+      {musicOpen && (
+        <MusicPlayerModal
+          isPlaying={musicPlaying}
+          trackId={musicTrackId}
+          usingCustom={usingCustomMusic}
+          customName={customTrackName}
+          onTogglePlay={handleToggleMusic}
+          onSelectTrack={handleSelectMusicTrack}
+          onNextTrack={() => handleStepMusicTrack(1)}
+          onPrevTrack={() => handleStepMusicTrack(-1)}
+          onUploadFile={handleUploadMusicFile}
+          onPlayCustom={handlePlayCustomMusic}
+          onClose={closeMusic}
         />
       )}
 

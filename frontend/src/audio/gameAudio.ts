@@ -236,26 +236,149 @@ export function playShareDrinkSound() {
   window.setTimeout(() => playDrinkSound(), 120);
 }
 
+export type MusicTrackId = 'cachengue' | 'cumbia' | 'house' | 'techno' | 'lofi';
+
+export interface MusicTrackInfo {
+  id: MusicTrackId;
+  nameEs: string;
+  nameEn: string;
+  bpm: number;
+}
+
+export const MUSIC_TRACKS: readonly MusicTrackInfo[] = [
+  { id: 'cachengue', nameEs: 'Cachengue Previa', nameEn: 'Pregame Reggaeton', bpm: 102 },
+  { id: 'cumbia', nameEs: 'Cumbia 420 / RKT', nameEn: 'Argentine Cumbia Bounce', bpm: 96 },
+  { id: 'house', nameEs: 'Deep House Neon', nameEn: 'Neon Deep House', bpm: 124 },
+  { id: 'techno', nameEs: 'Techno Boliche', nameEn: 'Club Techno', bpm: 132 },
+  { id: 'lofi', nameEs: 'Lo-Fi Chill', nameEn: 'Lo-Fi Chill', bpm: 84 },
+];
+
+let currentTrackId: MusicTrackId = 'cachengue';
+let customAudioEl: HTMLAudioElement | null = null;
+let customTrackUrl: string | null = null;
+let customTrackName: string | null = null;
+
+function kick(volume = 0.085) {
+  tone(135, 0.13, volume, 'sine', 42);
+}
+
+function snare(volume = 0.04) {
+  noiseBurst(0.11, volume, 'bandpass', 1750, 1.1);
+  tone(210, 0.06, volume * 0.65, 'triangle', 110);
+}
+
+function hihat(volume = 0.022) {
+  noiseBurst(0.035, volume, 'highpass', 6500, 1.4);
+}
+
+export function stopCustomMusic() {
+  if (customAudioEl) {
+    customAudioEl.pause();
+    customAudioEl.currentTime = 0;
+  }
+}
+
 export function stopClubMusic() {
   if (musicTimer !== null) {
     window.clearInterval(musicTimer);
     musicTimer = null;
   }
+  stopCustomMusic();
 }
 
-export function startClubMusic() {
+export function setCustomMusicFile(file: File): string {
+  if (customTrackUrl) URL.revokeObjectURL(customTrackUrl);
+  customTrackUrl = URL.createObjectURL(file);
+  customTrackName = file.name.replace(/\.[^.]+$/, '');
+  if (!customAudioEl) {
+    customAudioEl = new Audio();
+    customAudioEl.loop = true;
+  }
+  customAudioEl.src = customTrackUrl;
+  customAudioEl.volume = Math.max(0, Math.min(1, master() * 0.6));
+  return customTrackName;
+}
+
+export function getCustomTrackName(): string | null {
+  return customTrackName;
+}
+
+export function playCustomMusic(): boolean {
+  if (!customAudioEl || !customTrackUrl) return false;
+  if (musicTimer !== null) {
+    window.clearInterval(musicTimer);
+    musicTimer = null;
+  }
+  customAudioEl.volume = Math.max(0, Math.min(1, master() * 0.6));
+  void customAudioEl.play().catch(() => {});
+  return true;
+}
+
+export function startMusicTrack(trackId: MusicTrackId = currentTrackId) {
   stopClubMusic();
+  currentTrackId = trackId;
   const ctx = getContext();
   if (!ctx) return;
   musicStep = 0;
-  const bassNotes = [55, 55, 65.41, 73.42, 55, 82.41, 73.42, 65.41];
+
+  const track = MUSIC_TRACKS.find((t) => t.id === trackId) ?? MUSIC_TRACKS[0];
+  // 16th-note step interval
+  const stepMs = Math.round((60_000 / track.bpm) / 4);
 
   musicTimer = window.setInterval(() => {
-    const step = musicStep++;
-    tone(bassNotes[step % bassNotes.length], 0.19, 0.018, 'sawtooth');
-    if (step % 2 === 0) tone(110 * (1 + (step % 4) * 0.01), 0.055, 0.012, 'square');
-    if (step % 4 === 2) {
-      tone(2200, 0.025, 0.006, 'square', 700);
+    const s = musicStep++ % 16;
+
+    if (trackId === 'cachengue') {
+      // Classic dembow bounce (kick on 0,4,8,12; snare on 3,6,11,14)
+      if (s % 4 === 0) kick(0.08);
+      if (s === 3 || s === 6 || s === 11 || s === 14) snare(0.036);
+      if (s % 2 === 1) hihat(0.014);
+      const bass = [65.41, 0, 0, 65.41, 73.42, 0, 65.41, 0, 82.41, 0, 0, 73.42, 55, 0, 65.41, 0];
+      const lead = [261.63, 0, 329.63, 0, 392, 0, 329.63, 0, 440, 0, 392, 0, 329.63, 0, 293.66, 0];
+      if (bass[s]) tone(bass[s], 0.16, 0.032, 'triangle');
+      if (lead[s]) tone(lead[s], 0.11, 0.015, 'sine');
+    } else if (trackId === 'cumbia') {
+      // Syncopated Argentine cumbia groove + güiro offbeats
+      if (s === 0 || s === 4 || s === 8 || s === 12) kick(0.075);
+      if (s % 4 === 2 || s % 4 === 3) hihat(0.02);
+      if (s === 4 || s === 12) snare(0.028);
+      const bass = [73.42, 0, 0, 110, 0, 0, 146.83, 0, 65.41, 0, 0, 98, 0, 0, 130.81, 0];
+      const keys = [293.66, 0, 349.23, 0, 440, 0, 349.23, 392, 329.63, 0, 392, 0, 523.25, 0, 440, 0];
+      if (bass[s]) tone(bass[s], 0.17, 0.035, 'triangle');
+      if (keys[s]) tone(keys[s], 0.12, 0.018, 'square');
+    } else if (trackId === 'house') {
+      // 4-on-the-floor deep house
+      if (s % 4 === 0) kick(0.085);
+      if (s === 4 || s === 12) snare(0.034);
+      if (s % 4 === 2) hihat(0.024);
+      const bass = [55, 0, 55, 0, 0, 65.41, 0, 73.42, 55, 0, 82.41, 0, 73.42, 0, 65.41, 0];
+      const pad = [220, 0, 0, 261.63, 0, 0, 329.63, 0, 196, 0, 0, 246.94, 0, 0, 293.66, 0];
+      if (bass[s]) tone(bass[s], 0.14, 0.034, 'sawtooth');
+      if (pad[s]) tone(pad[s], 0.24, 0.015, 'sine');
+    } else if (trackId === 'lofi') {
+      // Mellow lo-fi chill beats + warm Rhodes-like chords
+      if (s === 0 || s === 7 || s === 10) kick(0.06);
+      if (s === 4 || s === 12) snare(0.025);
+      if (s % 2 === 0) hihat(0.01);
+      const chords: Record<number, number[]> = {
+        0: [261.63, 329.63, 392, 493.88],
+        8: [220, 261.63, 329.63, 392],
+      };
+      if (chords[s]) {
+        for (const f of chords[s]) tone(f, 0.45, 0.011, 'sine');
+      }
+    } else {
+      // Driving club techno
+      if (s % 4 === 0) kick(0.09);
+      if (s % 4 === 2) hihat(0.025);
+      if (s === 4 || s === 12) snare(0.032);
+      const bassNotes = [55, 55, 65.41, 73.42, 55, 82.41, 73.42, 65.41];
+      if (s % 2 === 0) tone(bassNotes[(s / 2) % bassNotes.length], 0.12, 0.026, 'sawtooth');
+      if (s % 4 === 3) tone(440 * (1 + (s % 3) * 0.12), 0.06, 0.012, 'square');
     }
-  }, 240);
+  }, stepMs);
+}
+
+export function startClubMusic() {
+  startMusicTrack('techno');
 }

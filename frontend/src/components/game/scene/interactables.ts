@@ -22,7 +22,8 @@ export type InteractableVisual =
   | 'npc-ring'
   | 'restroom'
   | 'air'
-  | 'light-switch';
+  | 'light-switch'
+  | 'music';
 
 export interface ZoneBounds {
   minX: number;
@@ -168,7 +169,8 @@ export type InteractableKind =
   | 'pickup-id'
   | 'npc'
   | 'open-phone'
-  | 'light-switch';
+  | 'light-switch'
+  | 'music';
 
 interface SpotTemplate {
   id: string;
@@ -198,6 +200,7 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
     { id: 'lr-mixer', kind: 'mixer', targetCode: 'mixer', position: [0.22, 0.56, -0.85], visual: 'mixer', color: '#ffd166', reach: 2.7 },
     { id: 'lr-food', kind: 'action', targetCode: 'street-food', position: [-0.82, 0.56, -0.85], visual: 'food', color: '#f4a261', reach: 2.7 },
     { id: 'lr-dance', kind: 'action', targetCode: 'dance', position: [1.9, 0.05, -0.2], visual: 'dance', color: '#ff3e7f', reach: 3.0 },
+    { id: 'lr-music', kind: 'music', targetCode: 'music', position: [2.2, 0.72, -2.5], visual: 'music', color: '#ff3e7f', reach: 3.3 },
     { id: 'lr-to-bedroom', kind: 'zone', targetCode: 'bedroom', position: [4.32, 0, -1.7], rotationY: -Math.PI / 2, visual: 'door', color: '#9b5de5', reach: 3.0 },
     { id: 'lr-to-kitchen', kind: 'zone', targetCode: 'kitchen', position: [-4.32, 0, 1.1], rotationY: Math.PI / 2, visual: 'door', color: '#38e8ff', reach: 3.0 },
     { id: 'lr-to-restroom', kind: 'zone', targetCode: 'pregame_restroom', position: [-4.32, 0, -1.7], rotationY: Math.PI / 2, visual: 'door', color: '#8ecae6', reach: 3.0 },
@@ -353,6 +356,8 @@ export function resolveZoneInteractables(
     turnOnLightLabel?: string;
     lightOnSub?: string;
     lightOffSub?: string;
+    musicLabel?: string;
+    musicSub?: string;
   },
   options?: { bedroomLightOn?: boolean },
 ): ResolvedInteractable[] {
@@ -408,6 +413,13 @@ export function resolveZoneInteractables(
         ...spot,
         label: labels.exitCombiLabel,
         subtitle: '🏙️ Cuadra del boliche',
+        disabled: false,
+      });
+    } else if (spot.kind === 'music') {
+      resolved.push({
+        ...spot,
+        label: labels.musicLabel ?? 'Equipo de música',
+        subtitle: labels.musicSub ?? '🎵 Prender, apagar o cambiar de tema',
         disabled: false,
       });
     } else if (spot.kind === 'club') {

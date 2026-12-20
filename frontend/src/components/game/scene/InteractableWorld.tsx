@@ -253,7 +253,7 @@ function InteractableItem({
         </>
       )}
 
-      {(item.visual === 'restroom' || item.visual === 'air') && (
+      {(item.visual === 'restroom' || item.visual === 'air' || item.visual === 'music') && (
         <BeaconMarker y={0.55} color={item.color} focused={focused} />
       )}
 

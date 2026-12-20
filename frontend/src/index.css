@@ -359,7 +359,77 @@ a {
   color: var(--accent-alt);
 }
 
-/* Archetypes */
+/* Archetypes & Character Gender Picker */
+.gender-picker {
+  background: var(--surface);
+  border: 2px solid var(--surface-border);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.8);
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.gender-picker h2 {
+  font-size: 1.2rem;
+  color: var(--accent-alt);
+  margin-bottom: 0.25rem;
+}
+
+.gender-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+}
+
+.gender-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 2px solid var(--surface-border);
+  background: rgba(15, 13, 28, 0.75);
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gender-card.is-selected {
+  border-color: var(--accent-alt);
+  box-shadow: 0 0 0 2px rgba(56, 232, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+.gender-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 1.05rem;
+  cursor: pointer;
+  text-align: left;
+  padding: 0.25rem 0;
+}
+
+.gender-emoji {
+  font-size: 1.5rem;
+}
+
+.gender-preview-btn {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.gender-hint {
+  margin-top: 0.75rem;
+  font-size: 0.88rem;
+  color: #ffd166;
+}
+
 .archetype-card {
   display: flex;
   flex-direction: column;
@@ -2208,6 +2278,29 @@ a {
 .tt-subtitle.is-fight { color: #ff6b81; }
 .tt-subtitle.is-friend { color: #7dffb3; }
 .tt-subtitle.tt-dim { opacity: 0.6; font-size: 1.05rem; }
+.tt-situation-banner {
+  max-width: 780px;
+  padding: 0.7rem 1.2rem;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 209, 102, 0.85);
+  background: rgba(15, 11, 26, 0.92);
+  color: #ffe8a3;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+  animation: tt-fade 0.25s ease-out;
+}
+.tt-situation-banner.is-fight {
+  border-color: #ff3b5c;
+  background: rgba(58, 10, 22, 0.94);
+  color: #ffd1da;
+}
+.tt-situation-banner.is-friend {
+  border-color: #35e08a;
+  background: rgba(10, 44, 28, 0.92);
+  color: #c8ffe3;
+}
 .tt-speaker {
   display: block;
   font-size: 0.75rem;

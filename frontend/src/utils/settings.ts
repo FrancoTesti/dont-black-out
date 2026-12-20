@@ -1,8 +1,11 @@
 // Persistent player settings (localStorage) with a tiny subscribe API.
+export type PlayerGender = 'male' | 'female';
+
 export interface GameSettings {
   masterVolume: number; // 0-1, sound effects + music
   voiceVolume: number; // 0-1, NPC / player voices
   voiceEnabled: boolean;
+  playerGender: PlayerGender;
   sensitivity: number; // 0.3 - 2.5 multiplier
   invertY: boolean;
   showControlsHint: boolean;
@@ -12,6 +15,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.8,
   voiceVolume: 1,
   voiceEnabled: true,
+  playerGender: 'male',
   sensitivity: 1,
   invertY: false,
   showControlsHint: true,

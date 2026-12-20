@@ -37,10 +37,10 @@ const ZONE_ATMOSPHERE: Record<GameZone, { bg: string; fog: string }> = {
   food_stand: { bg: '#120b09', fog: '#1c120e' },
 };
 
-function ZoneWorld({ zone }: { zone: GameZone }) {
+function ZoneWorld({ zone, bedroomLightOn }: { zone: GameZone; bedroomLightOn: boolean }) {
   switch (zone) {
     case 'bedroom':
-      return <BedroomScene />;
+      return <BedroomScene lightOn={bedroomLightOn} />;
     case 'living_room':
       return <LivingRoomScene />;
     case 'kitchen':
@@ -104,6 +104,7 @@ interface SceneCanvasProps {
   focusedId: string | null;
   heldDrink: HeldDrink | null;
   handAnimation: HandAnimation | null;
+  bedroomLightOn?: boolean;
   onLeaveBed: () => void;
   onLeaveCombiSeat: () => void;
   onFocusChange: (item: ResolvedInteractable | null) => void;
@@ -122,12 +123,22 @@ export function SceneCanvas({
   focusedId,
   heldDrink,
   handAnimation,
+  bedroomLightOn = true,
   onLeaveBed,
   onLeaveCombiSeat,
   onFocusChange,
 }: SceneCanvasProps) {
-  const atmosphere = ZONE_ATMOSPHERE[zone];
-  const fogFar = zone === 'dance_floor' || zone === 'club_entrance' ? 29 : 19;
+  const atmosphere =
+    zone === 'bedroom' && bedroomLightOn
+      ? { bg: '#2c2347', fog: '#3a2f5c' }
+      : ZONE_ATMOSPHERE[zone];
+  const fogNear = zone === 'bedroom' && bedroomLightOn ? 16 : 6;
+  const fogFar =
+    zone === 'bedroom' && bedroomLightOn
+      ? 34
+      : zone === 'dance_floor' || zone === 'club_entrance'
+        ? 29
+        : 19;
   const activeNpcIds = new Set(zoneNpcs.map((n) => n.id));
 
   return (
@@ -138,7 +149,7 @@ export function SceneCanvas({
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <color attach="background" args={[atmosphere.bg]} />
-        <fog attach="fog" args={[atmosphere.fog, 6, fogFar]} />
+        <fog attach="fog" args={[atmosphere.fog, fogNear, fogFar]} />
         <FirstPersonController
           zone={zone}
           alcohol={alcohol}
@@ -153,7 +164,7 @@ export function SceneCanvas({
           onFocusChange={onFocusChange}
         />
         <FirstPersonHand heldDrink={heldDrink} animation={handAnimation} />
-        <ZoneWorld key={zone} zone={zone} />
+        <ZoneWorld key={zone} zone={zone} bedroomLightOn={bedroomLightOn} />
         <ZoneNpcs3D
           zone={zone}
           zoneNpcs={zoneNpcs}

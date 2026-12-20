@@ -52,6 +52,7 @@ export interface NpcDialogueView {
   becameFriends: boolean;
   fightTriggered: boolean;
   fightOutcome: 'none' | 'friends_saved' | 'scuffle' | 'kicked_out' | 'hospital';
+  situationBanner?: string | null;
 }
 
 export type BusChoice = 'chat' | 'drink' | 'rest';

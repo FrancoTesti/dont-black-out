@@ -12,10 +12,19 @@ import {
   ToonSphere,
 } from './ToonPrimitives';
 
-export function BedroomScene() {
+export function BedroomScene({ lightOn = true }: { lightOn?: boolean }) {
   return (
     <group>
-      <ambientLight intensity={0.42} color="#9d8ec7" />
+      {lightOn ? (
+        <>
+          <ambientLight intensity={1.55} color="#fff6e5" />
+          <hemisphereLight args={['#fff9ec', '#c4b5fd', 1.05]} />
+          <pointLight position={[0, 3.15, 0]} intensity={36} distance={20} decay={1.35} color="#fff5dc" />
+          <pointLight position={[0, 2.95, 1.8]} intensity={14} distance={12} decay={1.4} color="#fff5dc" />
+        </>
+      ) : (
+        <ambientLight intensity={0.22} color="#9d8ec7" />
+      )}
       <pointLight position={[-0.45, 1.15, -2.55]} intensity={5.2} distance={4.8} color="#ffd166" />
       <pointLight position={[1.95, 1.24, -1.8]} intensity={1.1} distance={1.55} color="#38e8ff" />
 
@@ -23,11 +32,30 @@ export function BedroomScene() {
         width={7.4}
         height={3.4}
         depth={6.8}
-        floorColor="#36241f"
-        wallColor="#1e1830"
-        ceilingColor="#120d1f"
-        gridColor="#4d352e"
+        floorColor="#54382e"
+        wallColor="#3f3460"
+        ceilingColor="#31284d"
+        gridColor="#6b493d"
       />
+
+      {/* Ceiling light fixture mounted at the top of the ceiling */}
+      <group position={[0, 3.4, 0]}>
+        <ToonCylinder args={[0.44, 0.48, 0.06, 16]} position={[0, -0.03, 0]} color="#1e293b" />
+        <ToonCylinder
+          args={[0.38, 0.3, 0.11, 16]}
+          position={[0, -0.1, 0]}
+          color={lightOn ? '#fffbeb' : '#334155'}
+          emissive={lightOn ? '#ffe599' : '#000000'}
+          emissiveIntensity={lightOn ? 1.8 : 0}
+        />
+        <ToonSphere
+          args={[0.2, 12, 10]}
+          position={[0, -0.13, 0]}
+          color={lightOn ? '#ffffff' : '#475569'}
+          emissive={lightOn ? '#fff6d6' : '#000000'}
+          emissiveIntensity={lightOn ? 2.2 : 0}
+        />
+      </group>
 
       {/* Bed against back-left wall */}
       <group position={[-1.9, 0, -2.0]}>

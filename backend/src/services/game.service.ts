@@ -131,6 +131,7 @@ export interface NpcDialogueView {
   becameFriends: boolean;
   fightTriggered: boolean;
   fightOutcome: 'none' | 'friends_saved' | 'scuffle' | 'kicked_out' | 'hospital';
+  situationBanner?: string | null;
 }
 
 export class GameService {
@@ -1210,6 +1211,7 @@ export class GameService {
         talkedTopics: alreadyTalked ? current.talkedTopics : [...current.talkedTopics, talkKey],
       };
 
+      let situationBanner: string | null = null;
       if (!nextRel.befriended && !nextRel.hostile && affinityAfter >= 80) {
         nextRel.befriended = true;
         becameFriends = true;
@@ -1217,8 +1219,12 @@ export class GameService {
         hypeDelta += 10;
         replyText +=
           locale === 'es'
-            ? ` ¡Me caíste genial, sumate a nuestro grupo esta noche! (+1 Amigo)`
-            : ` You are awesome, roll with us tonight! (+1 Friend)`;
+            ? ' ¡Me caíste genial, sumate a nuestro grupo esta noche!'
+            : ' You are awesome, roll with us tonight!';
+        situationBanner =
+          locale === 'es'
+            ? `★ ¡Pegaste re buena onda con ${profile.name}! (+1 Amigo)`
+            : `★ You hit it off with ${profile.name}! (+1 Friend)`;
       }
 
       const provokesFight =
@@ -1241,14 +1247,18 @@ export class GameService {
             locale === 'es'
               ? '¿Me venís a faltar el respeto en la puerta? Olvidate, hoy acá no entrás. ¡Afuera!'
               : 'Disrespecting door security? Forget it, you are not getting in tonight. Step out!';
+          situationBanner =
+            locale === 'es'
+              ? '🚨 Los patovicas te sacaron de la fila.'
+              : '🚨 The bouncers kicked you out of the line.';
         } else if (run.friends >= 2) {
           fightOutcome = 'friends_saved';
           hypeDelta -= 10;
           energyDelta -= 8;
-          replyText +=
+          situationBanner =
             locale === 'es'
-              ? ' ¡Se picó todo y casi se van a las piñas, pero tus amigos te frenaron a tiempo!'
-              : ' A fight nearly broke out, but your friends stepped in and pulled you back!';
+              ? '⚠️ ¡Se picó todo y casi se van a las piñas, pero tus amigos te frenaron a tiempo!'
+              : '⚠️ A fight nearly broke out, but your friends stepped in and pulled you back!';
         } else if (run.alcohol >= 55 || current.hostile || run.energy <= 25) {
           if (run.phase === 'club' && Math.random() < 0.55) {
             fightOutcome = 'kicked_out';
@@ -1261,10 +1271,10 @@ export class GameService {
           fightOutcome = 'scuffle';
           hypeDelta -= 16;
           energyDelta -= 24;
-          replyText +=
+          situationBanner =
             locale === 'es'
-              ? ' ¡Se empujaron y ligaste un golpe por estar sin amigos cerca (-24% energía)! Una más y terminás afuera.'
-              : ' Shoves turned ugly and you took a hit with no friends nearby (-24% energy)! One more and your night is over.';
+              ? '💥 ¡Se empujaron y ligaste un golpe por estar sin amigos cerca (-24% energía)! Una más y terminás afuera.'
+              : '💥 Shoves turned ugly and you took a hit with no friends nearby (-24% energy)! One more and your night is over.';
         }
       }
 
@@ -1315,6 +1325,7 @@ export class GameService {
           becameFriends,
           fightTriggered,
           fightOutcome,
+          situationBanner,
         },
       };
     });

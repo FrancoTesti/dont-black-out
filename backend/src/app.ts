@@ -12,6 +12,7 @@ import { createAuthRouter } from './routes/auth.routes';
 import { createCatalogRouter } from './routes/catalog.routes';
 import { createGameRouter } from './routes/game.routes';
 import { createHealthRouter } from './routes/health.routes';
+import { createTtsRouter } from './routes/tts.routes';
 import { createRevocationList, optionalAuth, requireAuth } from './security/auth';
 import { securityHeaders } from './security/headers';
 import { AuthService } from './services/auth.service';
@@ -61,6 +62,7 @@ export function createApp(orm?: MikroORM): Express {
   app.use(express.json({ limit: '64kb' }));
 
   app.use('/api/health', createHealthRouter());
+  app.use('/api/tts', createTtsRouter());
 
   if (orm) {
     app.use((_req, _res, next) => {

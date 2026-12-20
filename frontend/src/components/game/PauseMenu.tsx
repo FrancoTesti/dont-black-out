@@ -1,7 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
-import { speak, stopSpeaking, speechSupported, voiceStatus } from '@/utils/speech';
+import {
+  getPlayerVoiceId,
+  refreshTtsStatus,
+  speak,
+  speechSupported,
+  stopSpeaking,
+  subscribeTtsStatus,
+  voiceStatus,
+} from '@/utils/speech';
 import {
   getSettings,
   resetSettings,
@@ -32,10 +40,18 @@ export function PauseMenu({ onResume }: PauseMenuProps) {
 
   // Voices load asynchronously in most browsers; refresh the status line when they do.
   useEffect(() => {
-    if (!speechSupported) return;
+    refreshTtsStatus();
     const bump = () => setTick((n) => n + 1);
-    window.speechSynthesis.addEventListener('voiceschanged', bump);
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', bump);
+    const unsub = subscribeTtsStatus(bump);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener('voiceschanged', bump);
+    }
+    return () => {
+      unsub();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.removeEventListener('voiceschanged', bump);
+      }
+    };
   }, []);
 
   useEffect(() => () => stopSpeaking(), []);
@@ -43,10 +59,11 @@ export function PauseMenu({ onResume }: PauseMenuProps) {
   const testVoice = () =>
     speak(
       es
-        ? 'Che, ¿viste que lindo está el boliche hoy? Vamos a tomar algo, pero con medida.'
+        ? 'Che, ¿viste qué lindo está el boliche hoy? Vamos a tomar algo, pero con medida.'
         : "Hey, the club looks great tonight. Let's grab a drink, but take it easy.",
       es ? 'es' : 'en',
-      'test',
+      getPlayerVoiceId(s.playerGender),
+      { isNpc: false },
     );
 
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -117,6 +134,25 @@ export function PauseMenu({ onResume }: PauseMenuProps) {
               <>
                 {slider(es ? 'Volumen general' : 'Master volume', 'masterVolume', 0, 1, 0.05, pct)}
                 {check(es ? 'Voces de los personajes' : 'Character voices', 'voiceEnabled')}
+                <div className="pm-row">
+                  <span>{es ? 'Tu personaje (voz)' : 'Your character (voice)'}</span>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button
+                      type="button"
+                      className={`pm-mini ${s.playerGender === 'male' ? 'is-on' : ''}`}
+                      onClick={() => updateSettings({ playerGender: 'male' })}
+                    >
+                      👨 {es ? 'Hombre' : 'Male'}
+                    </button>
+                    <button
+                      type="button"
+                      className={`pm-mini ${s.playerGender === 'female' ? 'is-on' : ''}`}
+                      onClick={() => updateSettings({ playerGender: 'female' })}
+                    >
+                      👩 {es ? 'Mujer' : 'Female'}
+                    </button>
+                  </div>
+                </div>
                 {slider(es ? 'Volumen de voces' : 'Voice volume', 'voiceVolume', 0, 1, 0.05, pct)}
                 <div className="pm-row">
                   <span>{es ? 'Probar voz' : 'Test voice'}</span>
@@ -129,11 +165,15 @@ export function PauseMenu({ onResume }: PauseMenuProps) {
                     ? es
                       ? '⚠ Tu navegador no soporta voces.'
                       : '⚠ Your browser has no speech support.'
-                    : status === 'none'
-                      ? es
-                        ? '⚠ No hay voz en español instalada en este navegador. Probá con Edge (trae es-AR) o instalá voces en el sistema.'
-                        : '⚠ No English voice found in this browser.'
-                      : `${es ? 'Voz detectada' : 'Detected voice'}: ${status}`}
+                    : status === 'neural-ar'
+                      ? '✓ IA Neural activa · Español Argentino (voces únicas por NPC)'
+                      : status === 'neural-en'
+                        ? '✓ Neural AI active · English (unique voice per NPC)'
+                        : status === 'none'
+                          ? es
+                            ? '⚠ No hay voz en español instalada en este navegador.'
+                            : '⚠ No English voice found in this browser.'
+                          : `${es ? 'Voz detectada' : 'Detected voice'}: ${status}`}
                 </p>
               </>
             )}

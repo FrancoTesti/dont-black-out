@@ -41,6 +41,7 @@ test-results/
 temp/
 .cache/
 .vite/
+backend/.cache/
 backend/temp/
 frontend/.vite/
 

@@ -410,7 +410,9 @@ export function FirstPersonController({
           ? 1.15
           : item.visual === 'npc-ring'
             ? 1.42
-            : item.position[1] + 0.35;
+            : item.visual === 'light-switch'
+              ? item.position[1]
+              : item.position[1] + 0.35;
       tempToTarget.set(
         itemX - camera.position.x,
         aimY - camera.position.y,

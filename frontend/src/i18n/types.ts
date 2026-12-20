@@ -47,6 +47,12 @@ export interface TranslationDictionary {
     switchToLogin: string;
   };
   game: {
+    chooseCharacterGender: string;
+    chooseCharacterGenderSub: string;
+    genderMale: string;
+    genderFemale: string;
+    genderRequiredHint: string;
+    testMyVoice: string;
     chooseArchetype: string;
     chooseArchetypeSub: string;
     startNight: string;

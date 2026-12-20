@@ -21,7 +21,8 @@ export type InteractableVisual =
   | 'dance'
   | 'npc-ring'
   | 'restroom'
-  | 'air';
+  | 'air'
+  | 'light-switch';
 
 export interface ZoneBounds {
   minX: number;
@@ -166,7 +167,8 @@ export type InteractableKind =
   | 'mixer'
   | 'pickup-id'
   | 'npc'
-  | 'open-phone';
+  | 'open-phone'
+  | 'light-switch';
 
 interface SpotTemplate {
   id: string;
@@ -326,6 +328,7 @@ export interface ResolvedInteractable extends SpotTemplate {
   disabled: boolean;
   action?: RunActionView;
   npc?: ZoneNpcView;
+  lightOn?: boolean;
 }
 
 export function resolveZoneInteractables(
@@ -346,7 +349,12 @@ export function resolveZoneInteractables(
     mixerSub: string;
     free: string;
     minutes: string;
+    turnOffLightLabel?: string;
+    turnOnLightLabel?: string;
+    lightOnSub?: string;
+    lightOffSub?: string;
   },
+  options?: { bedroomLightOn?: boolean },
 ): ResolvedInteractable[] {
   const templates = ZONE_SPOTS[run.zone] ?? [];
   const resolved: ResolvedInteractable[] = [];
@@ -460,6 +468,26 @@ export function resolveZoneInteractables(
         disabled: false,
       });
     }
+
+    const lightOn = options?.bedroomLightOn ?? true;
+    resolved.push({
+      id: 'br-light-switch',
+      kind: 'light-switch',
+      targetCode: 'bedroom-light',
+      position: [-0.98, 1.24, 3.28],
+      rotationY: Math.PI,
+      visual: 'light-switch',
+      color: lightOn ? '#ffd166' : '#38e8ff',
+      reach: 3.1,
+      label: lightOn
+        ? (labels.turnOffLightLabel ?? 'Apagar la luz')
+        : (labels.turnOnLightLabel ?? 'Prender la luz'),
+      subtitle: lightOn
+        ? (labels.lightOnSub ?? '💡 Luz del techo encendida')
+        : (labels.lightOffSub ?? '🌑 Luz del techo apagada'),
+      disabled: false,
+      lightOn,
+    });
   }
 
   // Every named NPC in the current room is clickable for individual conversation

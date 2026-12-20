@@ -5,6 +5,8 @@ import { EventModal } from '@/components/game/EventModal';
 import { SceneView } from '@/components/game/SceneView';
 import { TopBar } from '@/components/ui/TopBar';
 import { useLanguage } from '@/context/LanguageContext';
+import { updateSettings, type PlayerGender } from '@/utils/settings';
+import { getPlayerVoiceId, speak, stopSpeaking, unlockSpeechAudio } from '@/utils/speech';
 import { handleLoadArchetypes } from '@/handlers/catalog.handler';
 import {
   handleBoardCombi,
@@ -45,6 +47,9 @@ export function PlayPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedGender, setSelectedGender] = useState<PlayerGender | null>(null);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   useEffect(() => {
     let active = true;
@@ -106,7 +111,32 @@ export function PlayPage() {
     }
   };
 
+  const handleSelectGender = (gender: PlayerGender) => {
+    setSelectedGender(gender);
+    updateSettings({ playerGender: gender });
+    unlockSpeechAudio();
+  };
+
+  const handlePreviewPlayerVoice = (gender: PlayerGender) => {
+    unlockSpeechAudio();
+    const isEs = locale === 'es';
+    speak(
+      isEs
+        ? '¡Qué noche se armó! Hoy salimos con todo pero sin quebrar.'
+        : "What a night! Let's go out, have fun, and make it to 6 AM.",
+      isEs ? 'es' : 'en',
+      getPlayerVoiceId(gender),
+      { isNpc: false },
+    );
+  };
+
   const handleSelectArchetype = async (archetypeCode: string) => {
+    if (!selectedGender) {
+      setError(t.game.genderRequiredHint);
+      return;
+    }
+    updateSettings({ playerGender: selectedGender });
+    stopSpeaking();
     setError(null);
     setBusy(true);
     try {
@@ -276,6 +306,7 @@ export function PlayPage() {
   const handlePlayAgain = () => {
     setRun(null);
     setSummary(null);
+    setSelectedGender(null);
     navigate('/play');
   };
 
@@ -316,6 +347,44 @@ export function PlayPage() {
         <EndingSummary summary={summary} onPlayAgain={handlePlayAgain} />
       ) : (
         <main className="archetype-section">
+          <section className="gender-picker" aria-label={t.game.chooseCharacterGender}>
+            <h2>{t.game.chooseCharacterGender}</h2>
+            <p className="muted-text">{t.game.chooseCharacterGenderSub}</p>
+            <div className="gender-options">
+              {(['male', 'female'] as const).map((gender) => {
+                const isSelected = selectedGender === gender;
+                return (
+                  <div
+                    key={gender}
+                    className={`gender-card ${isSelected ? 'is-selected' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="gender-select-btn"
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectGender(gender)}
+                    >
+                      <span className="gender-emoji" aria-hidden="true">
+                        {gender === 'male' ? '👨' : '👩'}
+                      </span>
+                      <strong>
+                        {gender === 'male' ? t.game.genderMale : t.game.genderFemale}
+                      </strong>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary gender-preview-btn"
+                      onClick={() => handlePreviewPlayerVoice(gender)}
+                    >
+                      🔊 {t.game.testMyVoice}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {!selectedGender && <p className="gender-hint">{t.game.genderRequiredHint}</p>}
+          </section>
+
           <h1>{t.game.chooseArchetype}</h1>
           <p className="muted-text">{t.game.chooseArchetypeSub}</p>
           <div className="archetype-grid">
@@ -340,7 +409,7 @@ export function PlayPage() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={busy}
+                  disabled={busy || !selectedGender}
                   onClick={() => handleSelectArchetype(item.code)}
                 >
                   {t.game.startNight}

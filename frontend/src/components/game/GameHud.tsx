@@ -6,10 +6,11 @@ import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/context/LanguageContext';
 import type { RunView } from '@/types/api';
 import type { HeldDrink } from './scene/FirstPersonHand';
-import { isConsumeInteractable, type ResolvedInteractable } from './scene/interactables';
+import type { ResolvedInteractable } from './scene/interactables';
 
 interface GameHudProps {
   run: RunView;
+  effectiveAlcohol?: number;
   focused: ResolvedInteractable | null;
   heldDrink: HeldDrink | null;
   inBed: boolean;
@@ -146,6 +147,7 @@ function getObjectives(
 
 export function GameHud({
   run,
+  effectiveAlcohol,
   focused,
   heldDrink,
   inBed,
@@ -165,7 +167,8 @@ export function GameHud({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const objectives = getObjectives(run, isEs, t.game.hud);
-  const { alcohol, hype, bladder, energy, cash, friends, score } = run.stats;
+  const { hype, bladder, energy, cash, friends, score } = run.stats;
+  const alcohol = effectiveAlcohol ?? run.stats.alcohol;
   const hasPhoneAlert = run.plan === 'pending' || (!run.hasTicket && run.phase === 'pregame');
   const activeWorld = !run.pendingEvent && !modalOpen;
 
@@ -316,7 +319,7 @@ export function GameHud({
           <div className={`fps-crosshair ${focused ? 'is-active' : ''}`} aria-hidden="true" />
           {focused && (
             <div className={`fps-prompt ${focused.disabled ? 'is-disabled' : ''}`}>
-              <kbd>{isConsumeInteractable(focused) ? 'CLICK' : t.game.hud.pressKey}</kbd>
+              <kbd>{t.game.hud.pressKey}</kbd>
               <div className="fps-prompt-text">
                 <strong>{focused.label}</strong>
                 {focused.disabled ? (
@@ -365,7 +368,6 @@ export function GameHud({
         {localNotice && <p className="scene-caption">{localNotice}</p>}
         {alcohol >= 86 && <p className="scene-alert">{t.game.dangerWarning}</p>}
         {run.madeNewFriend && <p className="scene-toast scene-toast-friend">{t.game.newFriend}</p>}
-        {run.lastMessage && <p className="scene-caption">{run.lastMessage}</p>}
 
         <div className="fps-bars">
           {meters.map((m) => (

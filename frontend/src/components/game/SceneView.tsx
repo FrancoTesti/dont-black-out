@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { ActionOptions, DrinkPace } from '@/services/game.service';
@@ -24,6 +24,7 @@ import {
   playFoodSound,
   playFreshAirSound,
   playGetUpSound,
+  playLightSwitchSound,
   playPhoneToggleSound,
   playPickupSound,
   playRestroomSound,
@@ -34,11 +35,16 @@ import {
   stopClubMusic,
   unlockGameAudio,
 } from '@/audio/gameAudio';
+import {
+  isNpcSpeaking,
+  prefetchSpeech,
+  subscribeNpcSpeaking,
+  unlockSpeechAudio,
+} from '@/utils/speech';
 import { DRINK_SPECS, isDrinkCode } from './scene/drinkStyles';
 import type { HandAnimation, HandAnimType, HeldDrink } from './scene/FirstPersonHand';
 import {
   HOLD_INTERACT_MS,
-  isConsumeInteractable,
   isHoldInteractable,
   resolveZoneInteractables,
   type ResolvedInteractable,
@@ -86,6 +92,35 @@ function computeDrinkPace(timestamps: number[]): DrinkPace {
   return 'normal';
 }
 
+function computeDrinkAlcoholDelta(action: RunActionView, mixRatio?: number): number {
+  const spec = DRINK_SPECS[action.code];
+  if (spec?.mixable && typeof mixRatio === 'number') {
+    const clamped = Math.max(0, Math.min(100, Math.round(mixRatio)));
+    if (clamped === 0) return 0;
+    const ratio = clamped / 100;
+    const multiplier = (clamped / 40) * (1 + Math.max(0, ratio - 0.5) * 0.45);
+    return Math.round(action.alcoholDelta * multiplier);
+  }
+  return action.alcoholDelta;
+}
+
+function computeSipAlcoholBonus(
+  totalAlcoholDelta: number,
+  playerSips: number,
+  totalSips: number,
+  timestamps: number[],
+): number {
+  if (playerSips <= 0 || totalSips <= 0 || totalAlcoholDelta === 0) return 0;
+  const pace = computeDrinkPace(timestamps);
+  const paceMultiplier =
+    totalAlcoholDelta > 0 ? (pace === 'fast' ? 1.4 : pace === 'slow' ? 0.72 : 1) : 1;
+  const scaledTotal =
+    totalAlcoholDelta > 0
+      ? Math.max(1, Math.round(totalAlcoholDelta * paceMultiplier))
+      : totalAlcoholDelta;
+  return Math.round(scaledTotal * (playerSips / totalSips));
+}
+
 export function SceneView({
   run,
   busy,
@@ -117,6 +152,19 @@ export function SceneView({
   const [heldDrink, setHeldDrink] = useState<HeldDrink | null>(null);
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [bedroomLightOn, setBedroomLightOn] = useState(true);
+  const npcSpeaking = useSyncExternalStore(subscribeNpcSpeaking, isNpcSpeaking);
+
+  useEffect(() => {
+    setBedroomLightOn(true);
+  }, [run.id]);
+
+  // Prefetch an NPC's greeting the moment you aim at them so pressing E plays with 0ms lag
+  useEffect(() => {
+    if (focused?.kind === 'npc' && focused.npc?.greeting) {
+      prefetchSpeech(focused.npc.greeting, isEs ? 'es' : 'en', focused.targetCode);
+    }
+  }, [focused, isEs]);
 
   const activeNpc = useMemo(
     () => (activeNpcId ? ((run.zoneNpcs ?? []).find((n) => n.id === activeNpcId) ?? null) : null),
@@ -163,30 +211,39 @@ export function SceneView({
 
   const interactables = useMemo(
     () =>
-      resolveZoneInteractables(run, {
-        boardCombiLabel: isEs
-          ? 'Subir a la Combi rumbo al Boliche'
-          : 'Board the Party Van to the Club',
-        exitCombiLabel: isEs ? 'Bajarse de la Combi' : 'Step out of the Party Van',
-        enterClubBouncerLabel: isEs
-          ? 'Entrar al Boliche (Control de Patovicas)'
-          : 'Enter Club (Bouncer Check)',
-        goToPrefix: t.game.hud.goToPrefix,
-        talkToPrefix: isEs ? 'Hablar con' : 'Talk to',
-        affinityLabel: isEs ? 'Agrado' : 'Affinity',
-        friendBadge: isEs ? 'Amigo' : 'Friend',
-        hostileBadge: isEs ? 'Bronca' : 'Hostile',
-        planFirstDoorTitle: isEs ? 'Puerta de tu habitación' : 'Bedroom door',
-        planFirstDoorSub: isEs
-          ? '📱 Primero organizá el plan en el celular [P]'
-          : '📱 Organize your plan on your phone [P] first',
-        pickupIdLabel: isEs ? 'Agarrar tu DNI' : 'Pick up your ID',
-        mixerLabel: t.game.hud.mixerLabel,
-        mixerSub: t.game.hud.mixerSub,
-        free: t.game.free,
-        minutes: t.game.minutes,
-      }),
+      resolveZoneInteractables(
+        run,
+        {
+          boardCombiLabel: isEs
+            ? 'Subir a la Combi rumbo al Boliche'
+            : 'Board the Party Van to the Club',
+          exitCombiLabel: isEs ? 'Bajarse de la Combi' : 'Step out of the Party Van',
+          enterClubBouncerLabel: isEs
+            ? 'Entrar al Boliche (Control de Patovicas)'
+            : 'Enter Club (Bouncer Check)',
+          goToPrefix: t.game.hud.goToPrefix,
+          talkToPrefix: isEs ? 'Hablar con' : 'Talk to',
+          affinityLabel: isEs ? 'Agrado' : 'Affinity',
+          friendBadge: isEs ? 'Amigo' : 'Friend',
+          hostileBadge: isEs ? 'Bronca' : 'Hostile',
+          planFirstDoorTitle: isEs ? 'Puerta de tu habitación' : 'Bedroom door',
+          planFirstDoorSub: isEs
+            ? '📱 Primero organizá el plan en el celular [P]'
+            : '📱 Organize your plan on your phone [P] first',
+          pickupIdLabel: isEs ? 'Agarrar tu DNI' : 'Pick up your ID',
+          mixerLabel: t.game.hud.mixerLabel,
+          mixerSub: t.game.hud.mixerSub,
+          free: t.game.free,
+          minutes: t.game.minutes,
+          turnOffLightLabel: isEs ? 'Apagar la luz' : 'Turn off light',
+          turnOnLightLabel: isEs ? 'Prender la luz' : 'Turn on light',
+          lightOnSub: isEs ? '💡 Luz del techo encendida' : '💡 Ceiling light on',
+          lightOffSub: isEs ? '🌑 Luz del techo apagada' : '🌑 Ceiling light off',
+        },
+        { bedroomLightOn },
+      ),
     [
+      bedroomLightOn,
       isEs,
       run,
       t.game.free,
@@ -337,10 +394,12 @@ export function SceneView({
   const handleGrabDrink = useCallback((action: RunActionView, mixRatio?: number) => {
     const spec = DRINK_SPECS[action.code];
     const totalSips = spec?.sips ?? 4;
+    const totalAlcoholDelta = computeDrinkAlcoholDelta(action, mixRatio);
     setHeldDrink({
       code: action.code,
       name: action.name,
       mixRatio,
+      totalAlcoholDelta,
       sipsLeft: totalSips,
       totalSips,
       playerSips: 0,
@@ -373,13 +432,39 @@ export function SceneView({
     if (now - lastSipAtRef.current < 480) return;
     lastSipAtRef.current = now;
 
-    playSipSound();
+    playSipSound(drink.code);
     playHandAnim('sip');
+    const prevBonus = computeSipAlcoholBonus(
+      drink.totalAlcoholDelta,
+      drink.playerSips,
+      drink.totalSips,
+      drink.sipTimestamps,
+    );
     const nextTimestamps = [...drink.sipTimestamps, now];
     const nextPlayerSips = drink.playerSips + 1;
     const nextSips = drink.sipsLeft - 1;
+    const nextBonus = computeSipAlcoholBonus(
+      drink.totalAlcoholDelta,
+      nextPlayerSips,
+      drink.totalSips,
+      nextTimestamps,
+    );
+    const sipDelta = nextBonus - prevBonus;
+    const projectedAlcohol = Math.max(0, Math.min(100, run.stats.alcohol + nextBonus));
 
-    if (nextSips <= 0) {
+    if (sipDelta !== 0 && nextSips > 0 && projectedAlcohol < 100) {
+      flashNotice(
+        sipDelta > 0
+          ? isEs
+            ? `🥃 Sorbo de ${drink.name} (+${sipDelta}% alcohol)`
+            : `🥃 Sip of ${drink.name} (+${sipDelta}% alcohol)`
+          : isEs
+            ? `💧 Sorbo de ${drink.name} (${sipDelta}% alcohol)`
+            : `💧 Sip of ${drink.name} (${sipDelta}% alcohol)`,
+      );
+    }
+
+    if (nextSips <= 0 || projectedAlcohol >= 100) {
       commitFinishedDrink(drink, nextPlayerSips, nextTimestamps);
     } else {
       setHeldDrink({
@@ -389,7 +474,7 @@ export function SceneView({
         sipTimestamps: nextTimestamps,
       });
     }
-  }, [anyModalOpen, commitFinishedDrink, playHandAnim, run.pendingEvent]);
+  }, [anyModalOpen, commitFinishedDrink, flashNotice, isEs, playHandAnim, run.pendingEvent, run.stats.alcohol]);
 
   const shareCupSipWithNpc = useCallback(
     async (npcId: string): Promise<string | null> => {
@@ -440,6 +525,15 @@ export function SceneView({
     if (item.kind === 'pickup-id') {
       playPickupSound();
       onPickupId();
+      return false;
+    }
+
+    if (item.kind === 'light-switch') {
+      setBedroomLightOn((prev) => {
+        const next = !prev;
+        playLightSwitchSound(next);
+        return next;
+      });
       return false;
     }
 
@@ -565,6 +659,7 @@ export function SceneView({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       unlockGameAudio();
+      unlockSpeechAudio();
       if (e.code === 'Escape' && anyModalOpen) {
         e.preventDefault();
         if (pauseOpen) setPauseOpen(false);
@@ -590,9 +685,16 @@ export function SceneView({
       if (e.code === 'KeyE' && !e.repeat && !run.pendingEvent && !anyModalOpen) {
         e.preventDefault();
         const item = focusedRef.current;
-        if (!item || isConsumeInteractable(item)) return;
-        if (isHoldInteractable(item)) startHold(item.id);
-        else triggerFocused();
+        if (item) {
+          if (heldRef.current && (item.kind === 'mixer' || (item.kind === 'action' && isDrinkCode(item.targetCode)))) {
+            takeSip();
+            return;
+          }
+          if (isHoldInteractable(item)) startHold(item.id);
+          else triggerFocused();
+        } else if (heldRef.current) {
+          takeSip();
+        }
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -601,16 +703,11 @@ export function SceneView({
     const handleMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
       unlockGameAudio();
+      unlockSpeechAudio();
       if (run.pendingEvent || anyModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, .modal-backdrop, .fps-quick-menu')) return;
       lockPointer();
-      const item = focusedRef.current;
-      if (heldRef.current) {
-        takeSip();
-      } else if (item && isConsumeInteractable(item)) {
-        triggerFocused();
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -659,12 +756,14 @@ export function SceneView({
   );
 
   const sipPreviewBonus = heldDrink
-    ? Math.round(
-        (heldDrink.playerSips / heldDrink.totalSips) *
-          (heldDrink.code === 'water' || heldDrink.code === 'energy-drink' ? 0 : 12),
+    ? computeSipAlcoholBonus(
+        heldDrink.totalAlcoholDelta,
+        heldDrink.playerSips,
+        heldDrink.totalSips,
+        heldDrink.sipTimestamps,
       )
     : 0;
-  const effectiveAlcohol = Math.min(100, run.stats.alcohol + sipPreviewBonus);
+  const effectiveAlcohol = Math.max(0, Math.min(100, run.stats.alcohol + sipPreviewBonus));
   const alcoholStyle = getAlcoholVisualStyle(effectiveAlcohol);
   const isCritical = effectiveAlcohol >= 80;
   const isDizzy = effectiveAlcohol >= 45;
@@ -682,12 +781,13 @@ export function SceneView({
           inCombiSeat={inCombiSeat}
           frozen={Boolean(run.pendingEvent) || anyModalOpen}
           talkingNpcId={activeNpcId}
-          npcMouthMoving={Boolean(activeNpcId) && !busy}
+          npcMouthMoving={Boolean(activeNpcId) && npcSpeaking}
           zoneNpcs={run.zoneNpcs ?? []}
           interactables={interactables}
           focusedId={focused?.id ?? null}
           heldDrink={heldDrink}
           handAnimation={handAnim}
+          bedroomLightOn={bedroomLightOn}
           onLeaveBed={handleLeaveBed}
           onLeaveCombiSeat={handleLeaveCombiSeat}
           onFocusChange={setFocused}
@@ -707,6 +807,7 @@ export function SceneView({
 
       <GameHud
         run={run}
+        effectiveAlcohol={effectiveAlcohol}
         focused={focused}
         heldDrink={heldDrink}
         inBed={inBed}

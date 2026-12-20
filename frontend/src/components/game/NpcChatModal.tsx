@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { speak, stopSpeaking, speechSupported, isVoiceMuted, setVoiceMuted } from '@/utils/speech';
+import {
+  getPlayerVoiceId,
+  isVoiceMuted,
+  prefetchSpeech,
+  prepareSpeech,
+  setVoiceMuted,
+  speak,
+  speechSupported,
+  stopSpeaking,
+} from '@/utils/speech';
 import { useLanguage } from '@/context/LanguageContext';
 import type { NpcDialogueView, NpcSubtopic, NpcTopic, ZoneNpcView } from '@/types/api';
 
@@ -262,22 +271,32 @@ export function NpcChatModal({
   const [playerLine, setPlayerLine] = useState('');
   const [lastDelta, setLastDelta] = useState<number | null>(null);
   const [flag, setFlag] = useState<'fight' | 'friend' | null>(null);
+  const [situationBanner, setSituationBanner] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [timeLeft, setTimeLeft] = useState(ANSWER_SECONDS);
   const [round, setRound] = useState(0);
   const [talked, setTalked] = useState<string[]>(npc.talkedTopics);
   const resolving = useRef(false);
+  const replyTimerRef = useRef<number | undefined>(undefined);
   const [muted, setMuted] = useState(isVoiceMuted());
 
-  // Voice: read the visible subtitle aloud (free browser TTS).
+  // Voice: NPC speaks greetings & replies; player speaks via pick()/handleShareClick()
   useEffect(() => {
     const lang = isEs ? 'es' : 'en';
-    if (phase === 'player') speak(playerLine, lang, 'player', true);
-    else if (phase === 'npc' || phase === 'reply' || phase === 'silence') speak(npcLine, lang, npc.id);
-    else if (phase === 'choose') stopSpeaking();
-  }, [phase, npcLine, playerLine, isEs, npc.id]);
+    if (phase === 'npc' || phase === 'reply') {
+      speak(npcLine, lang, npc.id, { isNpc: true });
+    } else if (phase === 'silence') {
+      stopSpeaking();
+    }
+  }, [phase, npcLine, isEs, npc.id]);
 
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(replyTimerRef.current);
+      stopSpeaking();
+    },
+    [],
+  );
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const options = useMemo(() => buildOptions(npc.favoriteTopics ?? [], talked), [npc.id, round]);
@@ -292,7 +311,7 @@ export function NpcChatModal({
   // Greeting subtitle -> options
   useEffect(() => {
     if (phase !== 'npc') return;
-    const t = window.setTimeout(showChoices, 3000);
+    const t = window.setTimeout(showChoices, 3600);
     return () => window.clearTimeout(t);
   }, [phase, showChoices]);
 
@@ -305,12 +324,52 @@ export function NpcChatModal({
 
   // After the player line -> wait for NPC reply handled in pick()
 
+  const speakPlayerThenReply = useCallback(
+    async (line: string, replyText: string) => {
+      const lang = isEs ? 'es' : 'en';
+      window.clearTimeout(replyTimerRef.current);
+      prefetchSpeech(replyText, lang, npc.id);
+
+      let transitioned = false;
+      const moveToReply = (delayMs: number) => {
+        if (transitioned) return;
+        transitioned = true;
+        window.clearTimeout(replyTimerRef.current);
+        replyTimerRef.current = window.setTimeout(() => {
+          setNpcLine(replyText);
+          setPhase('reply');
+        }, delayMs);
+      };
+
+      if (isVoiceMuted() || !speechSupported) {
+        setPlayerLine(line);
+        setPhase('player');
+        moveToReply(2300);
+        return;
+      }
+
+      // Wait for the fast warm-worker player clip so subtitle & voice start together (0ms lag)
+      const voiceId = getPlayerVoiceId();
+      await prepareSpeech(line, lang, voiceId);
+      setPlayerLine(line);
+      setPhase('player');
+
+      // Safety cap in case audio never resolves
+      replyTimerRef.current = window.setTimeout(() => moveToReply(0), 9000);
+      speak(line, lang, voiceId, {
+        isNpc: false,
+        onEnd: () => moveToReply(250),
+      });
+    },
+    [isEs, npc.id],
+  );
+
   const pick = useCallback(
     async (item: TopicOption) => {
       if (busy || resolving.current) return;
       resolving.current = true;
-      setPhase('player');
-      setPlayerLine(isEs ? item.labelEs : item.labelEn);
+      stopSpeaking();
+      setSituationBanner(null);
       const result = await onSelectTopic(npc.id, item.code, item.subtopic);
       if (!result) {
         resolving.current = false;
@@ -318,19 +377,16 @@ export function NpcChatModal({
         return;
       }
       setTalked((prev) => [...prev, item.subtopic ?? item.code]);
-      setPlayerLine(result.playerLine);
       setLastDelta(result.affinityDelta);
       setFlag(result.fightTriggered ? 'fight' : result.becameFriends ? 'friend' : null);
+      setSituationBanner(result.situationBanner ?? null);
       if (result.fightTriggered) {
         setShaking(true);
         window.setTimeout(() => setShaking(false), 650);
       }
-      window.setTimeout(() => {
-        setNpcLine(result.npcReply);
-        setPhase('reply');
-      }, 4500);
+      void speakPlayerThenReply(result.playerLine, result.npcReply);
     },
-    [busy, isEs, npc.id, onSelectTopic],
+    [busy, npc.id, onSelectTopic, speakPlayerThenReply],
   );
 
   // Countdown
@@ -368,18 +424,17 @@ export function NpcChatModal({
 
   const handleShareClick = async () => {
     if (busy || !onShareDrink || !heldDrinkName || phase !== 'choose') return;
+    stopSpeaking();
     const reply = await onShareDrink(npc.id);
     if (!reply) return;
     setLastDelta(16);
     setFlag(null);
+    setSituationBanner(null);
     resolving.current = true;
-    setPlayerLine(
-      isEs
-        ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
-        : `🥤 Here, share a sip of my ${heldDrinkName}.`,
-    );
-    setNpcLine(reply);
-    setPhase('reply');
+    const shareLine = isEs
+      ? `🥤 Tomá, te comparto un trago de mi ${heldDrinkName}.`
+      : `🥤 Here, share a sip of my ${heldDrinkName}.`;
+    void speakPlayerThenReply(shareLine, reply);
   };
 
   const barColor = getBarColor(npc.affinity, npc.hostile, npc.befriended);
@@ -432,6 +487,15 @@ export function NpcChatModal({
         </div>
 
         <div className="tt-bottom">
+          {situationBanner && (phase === 'reply' || phase === 'choose') && (
+            <div
+              className={`tt-situation-banner ${flag === 'fight' ? 'is-fight' : flag === 'friend' ? 'is-friend' : ''}`}
+              role="status"
+            >
+              {situationBanner}
+            </div>
+          )}
+
           {!choosing && (
             <p
               key={`${phase}-${showPlayer ? playerLine : npcLine}`}

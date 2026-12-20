@@ -7,6 +7,7 @@ export interface HeldDrink {
   code: string;
   name: string;
   mixRatio?: number;
+  totalAlcoholDelta: number;
   sipsLeft: number;
   totalSips: number;
   playerSips: number;

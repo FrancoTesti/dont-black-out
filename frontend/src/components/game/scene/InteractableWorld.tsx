@@ -129,6 +129,50 @@ function NpcFloorRing({
   );
 }
 
+function LightSwitchProp({
+  lightOn,
+  focused,
+  color,
+}: {
+  lightOn: boolean;
+  focused: boolean;
+  color: string;
+}) {
+  return (
+    <group>
+      {/* Wall plate */}
+      <ToonBox
+        args={[0.18, 0.26, 0.04]}
+        position={[0, 0, 0]}
+        color={focused ? '#ffffff' : '#cbd5e1'}
+        emissive={focused ? '#ffffff' : '#000000'}
+        emissiveIntensity={focused ? 0.35 : 0}
+      />
+      {/* Dark inner bezel */}
+      <ToonBox args={[0.11, 0.16, 0.044]} position={[0, -0.015, 0.004]} color="#1e293b" />
+      {/* Tilted tactile rocker button */}
+      <ToonBox
+        args={[0.08, 0.12, 0.04]}
+        position={[0, -0.015, 0.026]}
+        rotation={[lightOn ? -0.22 : 0.22, 0, 0]}
+        color={lightOn ? '#fffbeb' : '#94a3b8'}
+        emissive={lightOn ? '#ffd166' : '#38e8ff'}
+        emissiveIntensity={lightOn ? 0.5 : 0.25}
+      />
+      {/* Glowing LED indicator dot */}
+      <ToonBox
+        args={[0.032, 0.032, 0.016]}
+        position={[0, 0.09, 0.022]}
+        color={lightOn ? '#35e08a' : '#ff3e7f'}
+        emissive={lightOn ? '#35e08a' : '#ff3e7f'}
+        emissiveIntensity={1.8}
+        outline={false}
+      />
+      <BeaconMarker y={0.28} color={color} focused={focused} />
+    </group>
+  );
+}
+
 function InteractableItem({
   zone,
   item,
@@ -211,6 +255,14 @@ function InteractableItem({
 
       {(item.visual === 'restroom' || item.visual === 'air') && (
         <BeaconMarker y={0.55} color={item.color} focused={focused} />
+      )}
+
+      {item.visual === 'light-switch' && (
+        <LightSwitchProp
+          lightOn={item.lightOn ?? true}
+          focused={focused}
+          color={item.color}
+        />
       )}
     </group>
   );

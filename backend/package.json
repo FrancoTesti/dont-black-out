@@ -11,6 +11,7 @@
     "schema:create": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:create --run",
     "schema:update": "ts-node ./node_modules/@mikro-orm/cli/cli.js schema:update --run",
     "seed": "ts-node src/scripts/seed.ts",
+    "tts:setup": "ts-node src/scripts/setup-tts.ts",
     "format": "prettier --write . --config ../.prettierrc",
     "format:check": "prettier --check . --config ../.prettierrc"
   },

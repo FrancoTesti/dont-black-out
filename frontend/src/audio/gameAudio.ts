@@ -144,6 +144,11 @@ export function playDoorSound(locked = false) {
   tone(128, 0.14, 0.032, 'sine', 62);
 }
 
+export function playLightSwitchSound(turningOn: boolean) {
+  noiseBurst(0.028, 0.032, 'bandpass', turningOn ? 2400 : 1850, 2.2);
+  tone(turningOn ? 980 : 760, 0.032, 0.026, 'triangle', turningOn ? 1320 : 520);
+}
+
 
 export function playPhoneToggleSound(opening: boolean) {
   tone(opening ? 540 : 460, 0.055, 0.02, 'sine', opening ? 740 : 320);
@@ -178,9 +183,31 @@ export function playFoodSound() {
   window.setTimeout(() => tone(390, 0.06, 0.018, 'triangle', 260), 90);
 }
 
-export function playSipSound() {
-  tone(420, 0.09, 0.018, 'sine', 280);
-  tone(110, 0.12, 0.018, 'triangle', 80);
+export function playSipSound(drinkCode?: string) {
+  // Audible liquid sip + two resonant gulps ("glug-glug") + subtle ice clink
+  noiseBurst(0.095, 0.085, 'bandpass', 1250, 2.0);
+  tone(320, 0.085, 0.065, 'sine', 165);
+
+  // First throat gulp
+  window.setTimeout(() => {
+    tone(250, 0.11, 0.105, 'sine', 118);
+    noiseBurst(0.075, 0.06, 'lowpass', 480, 1.1);
+  }, 85);
+
+  // Second swallow + liquid bubble
+  window.setTimeout(() => {
+    tone(220, 0.12, 0.095, 'sine', 102);
+    tone(520, 0.045, 0.035, 'triangle', 760);
+    noiseBurst(0.06, 0.045, 'bandpass', 620, 1.4);
+  }, 210);
+
+  // Subtle ice-in-glass clink for iced drinks
+  if (drinkCode === 'fernet' || drinkCode === 'vodka' || drinkCode === 'water') {
+    window.setTimeout(() => {
+      tone(2950, 0.032, 0.022, 'sine', 3400);
+      tone(3900, 0.028, 0.016, 'sine', 3550);
+    }, 35);
+  }
 }
 
 export function playTalkSound() {

@@ -60,11 +60,11 @@ const FURNITURE_OBSTACLES: Record<GameZone, Aabb[]> = {
     // Bed
     { minX: -2.95, maxX: -0.85, minZ: -3.25, maxZ: -0.75 },
     // Nightstand
-    { minX: -0.76, maxX: 0.06, minZ: -3.02, maxZ: -2.28 },
+    { minX: -0.76, maxX: 0.06, minZ: -3.32, maxZ: -2.62 },
     // Desk
-    { minX: 1.78, maxX: 2.75, minZ: -2.85, maxZ: -0.75 },
+    { minX: 2.7, maxX: 3.62, minZ: -2.85, maxZ: -0.75 },
     // Wardrobe
-    { minX: 1.72, maxX: 3.18, minZ: 1.42, maxZ: 2.28 },
+    { minX: 2.2, maxX: 3.62, minZ: 2.5, maxZ: 3.35 },
   ],
   living_room: [
     // Couch
@@ -188,7 +188,7 @@ const ZONE_SPOTS: Record<GameZone, SpotTemplate[]> = {
       id: 'br-id',
       kind: 'pickup-id',
       targetCode: 'dni',
-      position: [-0.2, 0.66, -2.55],
+      position: [-0.2, 0.66, -2.87],
       visual: 'id-card',
       color: '#38e8ff',
       reach: 2.9,

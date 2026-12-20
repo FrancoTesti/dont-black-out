@@ -25,8 +25,8 @@ export function BedroomScene({ lightOn = true }: { lightOn?: boolean }) {
       ) : (
         <ambientLight intensity={0.22} color="#9d8ec7" />
       )}
-      <pointLight position={[-0.45, 1.15, -2.55]} intensity={5.2} distance={4.8} color="#ffd166" />
-      <pointLight position={[1.95, 1.24, -1.8]} intensity={1.1} distance={1.55} color="#38e8ff" />
+      <pointLight position={[-0.45, 1.15, -2.87]} intensity={5.2} distance={4.8} color="#ffd166" />
+      <pointLight position={[2.85, 1.24, -1.8]} intensity={1.1} distance={1.55} color="#38e8ff" />
 
       <RoomShell
         width={7.4}
@@ -69,8 +69,8 @@ export function BedroomScene({ lightOn = true }: { lightOn?: boolean }) {
         <ToonBox args={[2.08, 1.05, 0.14]} position={[0, 0.58, -1.24]} color="#332016" />
       </group>
 
-      {/* Nightstand next to bed (holds lamp + DNI) */}
-      <group position={[-0.35, 0, -2.65]}>
+      {/* Nightstand next to bed (holds lamp + DNI), flush against back wall */}
+      <group position={[-0.35, 0, -2.97]}>
         <ToonBox args={[0.72, 0.62, 0.62]} position={[0, 0.31, 0]} color="#523526" />
         <ToonBox args={[0.18, 0.05, 0.05]} position={[0, 0.44, 0.33]} color="#ffd166" />
         <ToonCylinder args={[0.04, 0.05, 0.22, 8]} position={[-0.18, 0.72, -0.1]} color="#1e293b" />
@@ -83,8 +83,8 @@ export function BedroomScene({ lightOn = true }: { lightOn?: boolean }) {
         />
       </group>
 
-      {/* Desk & PC setup on right wall */}
-      <group position={[2.25, 0, -1.8]} rotation={[0, -Math.PI / 2, 0]}>
+      {/* Desk & PC setup flush against right wall */}
+      <group position={[3.16, 0, -1.8]} rotation={[0, -Math.PI / 2, 0]}>
         <ToonBox args={[2.0, 0.09, 0.85]} position={[0, 0.78, 0]} color="#252838" />
         <ToonBox args={[0.1, 0.76, 0.75]} position={[-0.88, 0.38, 0]} color="#151722" />
         <ToonBox args={[0.1, 0.76, 0.75]} position={[0.88, 0.38, 0]} color="#151722" />
@@ -99,9 +99,9 @@ export function BedroomScene({ lightOn = true }: { lightOn?: boolean }) {
         <ToonBox args={[0.48, 0.03, 0.18]} position={[0, 0.84, 0.14]} color="#111827" emissive="#a855f7" emissiveIntensity={0.45} />
       </group>
 
-      {/* Wardrobe */}
-      <ToonBox args={[1.35, 2.35, 0.75]} position={[2.45, 1.18, 1.85]} color="#3a2820" />
-      <ToonBox args={[0.04, 2.1, 0.04]} position={[2.45, 1.18, 1.46]} color="#090712" outline={false} />
+      {/* Wardrobe flush against front-right corner walls */}
+      <ToonBox args={[1.35, 2.35, 0.75]} position={[2.91, 1.18, 2.91]} color="#3a2820" />
+      <ToonBox args={[0.04, 2.1, 0.04]} position={[2.91, 1.18, 2.52]} color="#090712" outline={false} />
 
       {/* Wall poster */}
       <ToonBox args={[1.05, 1.35, 0.05]} position={[-1.9, 1.95, -3.32]} color="#ff3e7f" />

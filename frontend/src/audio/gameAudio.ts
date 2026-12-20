@@ -159,8 +159,24 @@ export function playPhoneActionSound() {
 }
 
 export function playRestroomSound() {
-  noiseBurst(0.26, 0.028, 'bandpass', 680, 0.9);
-  tone(240, 0.18, 0.02, 'sine', 120);
+  // 1. Soft door latch click ("Ocupado")
+  noiseBurst(0.045, 0.032, 'bandpass', 1100, 1.8);
+  tone(150, 0.09, 0.03, 'sine', 75);
+
+  // 2. Family-friendly flush whoosh
+  window.setTimeout(() => {
+    noiseBurst(0.45, 0.055, 'bandpass', 720, 0.85);
+    tone(260, 0.36, 0.032, 'sine', 95);
+    window.setTimeout(() => noiseBurst(0.32, 0.035, 'lowpass', 520, 0.8), 220);
+  }, 1050);
+
+  // 3. Quick handwash rinse + clean sparkle chime
+  window.setTimeout(() => {
+    noiseBurst(0.28, 0.032, 'highpass', 1800, 0.9);
+    window.setTimeout(() => tone(523.25, 0.09, 0.028, 'triangle'), 160);
+    window.setTimeout(() => tone(659.25, 0.09, 0.028, 'triangle'), 250);
+    window.setTimeout(() => tone(783.99, 0.16, 0.032, 'triangle'), 340);
+  }, 1950);
 }
 
 export function playFreshAirSound() {

@@ -2301,6 +2301,127 @@ a {
   background: rgba(10, 44, 28, 0.92);
   color: #c8ffe3;
 }
+
+/* Family-friendly restroom cutaway animation */
+.restroom-cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(16, 28, 44, 0.92), rgba(7, 10, 18, 0.97));
+  backdrop-filter: blur(6px);
+  animation: tt-fade 0.22s ease-out;
+  pointer-events: none;
+}
+
+.restroom-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: min(360px, 88vw);
+  padding: 1.75rem 2rem;
+  border-radius: 20px;
+  border: 2px solid rgba(56, 232, 255, 0.6);
+  background: rgba(13, 18, 32, 0.95);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 0 28px rgba(56, 232, 255, 0.16);
+  text-align: center;
+}
+
+.restroom-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.9rem 1.6rem;
+  border-radius: 14px;
+  border: 2px solid #ffd166;
+  background: rgba(255, 209, 102, 0.12);
+  transform-origin: top center;
+  animation: restroom-swing 0.85s ease-in-out infinite alternate;
+}
+
+.restroom-sign.stage-2 {
+  border-color: #38e8ff;
+  background: rgba(56, 232, 255, 0.14);
+  animation: restroom-bounce 0.45s ease-in-out infinite alternate;
+}
+
+.restroom-sign.stage-3 {
+  border-color: #35e08a;
+  background: rgba(53, 224, 138, 0.14);
+  animation: restroom-bounce 0.55s ease-in-out infinite alternate;
+}
+
+.restroom-sign-icon {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.restroom-sign-badge {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fff;
+}
+
+.restroom-caption {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.restroom-bubbles {
+  display: flex;
+  gap: 1.1rem;
+  font-size: 1.45rem;
+}
+
+.restroom-bubbles span {
+  display: inline-block;
+  animation: restroom-float 0.85s ease-in-out infinite alternate;
+}
+
+.restroom-bubbles span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.restroom-bubbles span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.restroom-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.restroom-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffd166, #38e8ff, #35e08a);
+  transition: width 0.5s ease;
+}
+
+@keyframes restroom-swing {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+@keyframes restroom-bounce {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-5px) scale(1.04); }
+}
+
+@keyframes restroom-float {
+  from { transform: translateY(3px); opacity: 0.7; }
+  to { transform: translateY(-6px); opacity: 1; }
+}
 .tt-speaker {
   display: block;
   font-size: 0.75rem;

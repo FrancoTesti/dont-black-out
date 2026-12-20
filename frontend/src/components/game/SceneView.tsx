@@ -153,6 +153,7 @@ export function SceneView({
   const [handAnim, setHandAnim] = useState<HandAnimation | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [bedroomLightOn, setBedroomLightOn] = useState(true);
+  const [restroomStage, setRestroomStage] = useState<0 | 1 | 2 | 3>(0);
   const npcSpeaking = useSyncExternalStore(subscribeNpcSpeaking, isNpcSpeaking);
 
   useEffect(() => {
@@ -181,6 +182,7 @@ export function SceneView({
   const animTimerRef = useRef<number | undefined>(undefined);
   const noticeTimerRef = useRef<number | undefined>(undefined);
   const lockTimerRef = useRef<number | undefined>(undefined);
+  const restroomTimersRef = useRef<number[]>([]);
 
   focusedRef.current = focused;
   busyRef.current = busy;
@@ -203,6 +205,24 @@ export function SceneView({
       setLocalNotice(null);
     }, 2400);
   }, []);
+
+  const playRestroomCutscene = useCallback(() => {
+    restroomTimersRef.current.forEach((id) => window.clearTimeout(id));
+    setRestroomStage(1);
+    playRestroomSound();
+    restroomTimersRef.current = [
+      window.setTimeout(() => setRestroomStage(2), 1050),
+      window.setTimeout(() => setRestroomStage(3), 1950),
+      window.setTimeout(() => setRestroomStage(0), 2850),
+    ];
+  }, []);
+
+  useEffect(
+    () => () => {
+      restroomTimersRef.current.forEach((id) => window.clearTimeout(id));
+    },
+    [],
+  );
 
   const availableDrinks = useMemo(
     () => run.availableActions.filter((a) => a.isDrink && isDrinkCode(a.code)),
@@ -564,7 +584,7 @@ export function SceneView({
         playDanceSound();
         playHandAnim('dance');
       } else if (item.targetCode === 'restroom') {
-        playRestroomSound();
+        playRestroomCutscene();
       } else if (item.targetCode === 'fresh-air') {
         playFreshAirSound();
       }
@@ -608,6 +628,7 @@ export function SceneView({
     onPickupId,
     openPhone,
     playHandAnim,
+    playRestroomCutscene,
     run.pendingEvent,
     t.game.hud.finishDrinkFirst,
   ]);
@@ -779,7 +800,7 @@ export function SceneView({
           alcohol={effectiveAlcohol}
           inBed={inBed}
           inCombiSeat={inCombiSeat}
-          frozen={Boolean(run.pendingEvent) || anyModalOpen}
+          frozen={Boolean(run.pendingEvent) || anyModalOpen || restroomStage > 0}
           talkingNpcId={activeNpcId}
           npcMouthMoving={Boolean(activeNpcId) && npcSpeaking}
           zoneNpcs={run.zoneNpcs ?? []}
@@ -821,6 +842,52 @@ export function SceneView({
         onLeaveBed={handleLeaveBed}
         onLeaveCombiSeat={handleLeaveCombiSeat}
       />
+
+      {restroomStage > 0 && (
+        <div className="restroom-cutscene" role="status" aria-live="polite">
+          <div className="restroom-card">
+            <div className={`restroom-sign stage-${restroomStage}`}>
+              <span className="restroom-sign-icon" aria-hidden="true">
+                {restroomStage === 1 ? '🚪' : restroomStage === 2 ? '🚽' : '🧼'}
+              </span>
+              <span className="restroom-sign-badge">
+                {restroomStage === 1
+                  ? isEs
+                    ? 'OCUPADO'
+                    : 'OCCUPIED'
+                  : restroomStage === 2
+                    ? isEs
+                      ? '¡PLUSH!'
+                      : 'FLUSH!'
+                    : isEs
+                      ? '¡IMPECABLE!'
+                      : 'ALL FRESH!'}
+              </span>
+            </div>
+            <p className="restroom-caption">
+              {restroomStage === 1
+                ? isEs
+                  ? 'Un segundito… pasando por el baño'
+                  : 'One sec… quick restroom break'
+                : restroomStage === 2
+                  ? isEs
+                    ? 'Tirando la cadena…'
+                    : 'Flushing…'
+                  : isEs
+                    ? 'Lavándose bien las manos 🫧✨'
+                    : 'Washing hands nice & clean 🫧✨'}
+            </p>
+            <div className="restroom-bubbles" aria-hidden="true">
+              <span>{restroomStage === 1 ? '🎵' : restroomStage === 2 ? '💧' : '🫧'}</span>
+              <span>{restroomStage === 1 ? '🎶' : restroomStage === 2 ? '🌀' : '✨'}</span>
+              <span>{restroomStage === 1 ? '⏳' : restroomStage === 2 ? '💧' : '🫧'}</span>
+            </div>
+            <div className="restroom-progress">
+              <span style={{ width: `${(restroomStage / 3) * 100}%` }} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {phoneOpen && (
         <PhoneModal
